@@ -3,7 +3,7 @@
  * MicroEJ Corp. PROPRIETARY/CONFIDENTIAL. Use is subject to license terms.
  */
 
-#if !defined VG_DRAWING_BVI_H
+#ifndef VG_DRAWING_BVI_H
 #define VG_DRAWING_BVI_H
 #ifdef __cplusplus
 extern "C" {
@@ -16,7 +16,7 @@ extern "C" {
  * is the BufferedVectorImage format. When the drawing cannot be performed for any reason,
  * the stub implementation is used insted.
  * @author MicroEJ Developer Team
- * @version 8.0.3
+ * @version 8.1.0
  * @see ui_drawing_bvi.h
  */
 

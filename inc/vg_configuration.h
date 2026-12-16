@@ -3,6 +3,8 @@
  *
  * Copyright 2020-2026 MicroEJ Corp. All rights reserved.
  * MicroEJ Corp. PROPRIETARY/CONFIDENTIAL. Use is subject to license terms.
+ *
+ * Build: 7E4D1F7C
  */
 
 /**
@@ -10,6 +12,7 @@
  * @brief MicroEJ MicroVG library low level API: enable some features according to
  * the hardware capacities.
  * @author MicroEJ Developer Team
+ * @version 8.1.0
  */
 
 #ifndef VG_CONFIGURATION_H
@@ -22,17 +25,6 @@ extern "C" {
 // -----------------------------------------------------------------------------
 // Includes
 // -----------------------------------------------------------------------------
-
-// Include VEE Port User configuration file
-// (already included in ui_configuration.h of UI Pack 14.5.0 and higher)
-#if defined __has_include
-	#if __has_include("veeport_configuration.h")
-		#include "veeport_configuration.h"
-	#endif // __has_include("veeport_configuration.h")
-#else
-// Ensure 'veeport_configuration.h' exists in your project for custom configurations.
-	#include "veeport_configuration.h"
-#endif // defined __has_include
 
 #include "ui_configuration.h"
 
@@ -51,6 +43,12 @@ extern "C" {
  * one for the commands and one for the commands' parameters.
  */
 #define VG_FEATURE_PATH_DUAL_ARRAY (2)
+
+/**
+ * @brief Value of "VG_FEATURE_PATH" to use the stub implementation of the
+ * MicroVG's Path.
+ */
+#define VG_FEATURE_PATH_NONE (0)
 
 // -----------------------------------------------------------------------------
 // MicroVG's LinearGradient Options
@@ -96,6 +94,12 @@ extern "C" {
  */
 #define VG_FEATURE_FONT_FREETYPE_BITMAP (2)
 
+/**
+ * @brief Value of "VG_FEATURE_FONT" to use the stub implementation of the
+ * MicroVG's VectorFont.
+ */
+#define VG_FEATURE_FONT_NONE (0)
+
 // -----------------------------------------------------------------------------
 // MicroVG's Features Configuration
 // -----------------------------------------------------------------------------
@@ -107,9 +111,13 @@ extern "C" {
  * This implementation holds the path's commands and paramters defined by the
  * application. The define value specifies how this data is stored (one or two arrays).
  *
- * When not set, a stub implementation is used. No error is thrown at runtime when
- * the application uses a path: the dynamic path are not created and the path
- * rendering is not performed.
+ * @see VG_FEATURE_PATH_SINGLE_ARRAY
+ * @see VG_FEATURE_PATH_DUAL_ARRAY
+ * @see VG_FEATURE_PATH_NONE
+ *
+ * When set to VG_FEATURE_PATH_NONE, a stub implementation is used. No error is
+ * thrown at runtime when the application uses a path: the dynamic path are not
+ * created and the path rendering is not performed.
  */
 #ifndef VG_FEATURE_PATH
 #define VG_FEATURE_PATH VG_FEATURE_PATH_SINGLE_ARRAY
@@ -136,9 +144,10 @@ extern "C" {
  *
  * @see VG_FEATURE_FONT_FREETYPE_VECTOR
  * @see VG_FEATURE_FONT_FREETYPE_BITMAP
+ * @see VG_FEATURE_FONT_NONE
  *
- * When not set, a stub implementation is used. The application cannot load a font
- * (and by consequence cannot draw a text).
+ * When set to VG_FEATURE_FONT_NONE, a stub implementation is used. The application
+ * cannot load a font (and by consequence cannot draw a text).
  */
 #ifndef VG_FEATURE_FONT
 #define VG_FEATURE_FONT VG_FEATURE_FONT_FREETYPE_VECTOR
@@ -182,25 +191,29 @@ extern "C" {
 #endif
 
 /**
- * @brief Set this define to 1 to enable the support of external font files (disabled by default).
+ * @brief Set this define to 1 when the VEE Port embeds the External Resources Loader (disabled by default).
  *
- * When a font file is not available in the application classpath, the implementation tries to
- * load it from an external resource system.
+ * When a font file or a vector image is not available in the application classpath, the
+ * implementation tries to load it from the External Resources Loader.
  *
- * The VEE Port must embed the module "External Resource" and the BSP must implement
- * "LLEXT_RES_impl.h" header file.
+ * The BSP must implement the "LLEXT_RES_impl.h" header file. When this define is 1 and this header
+ * file is not found, the build stops.
  *
  * When not set, only the resources compiled with the application are used.
+ *
+ * This define replaces VG_FEATURE_FONT_EXTERNAL and VG_FEATURE_RAW_EXTERNAL: the build stops when
+ * one of them is defined (see the VG Pack migration guide).
  */
-#ifndef VG_FEATURE_FONT_EXTERNAL
-#define VG_FEATURE_FONT_EXTERNAL (0)
+#ifndef VG_FEATURE_EXTERNAL_RESOURCES
+#define VG_FEATURE_EXTERNAL_RESOURCES (0)
 #endif
 
 /**
  * @brief Configure this define to set the freetype heap size.
  *
  * The freetype heap size depends on the font used by the application
- * @see MICROVG_MONITOR_HEAP in vg_helper.h to monitor the heap usage evolution.
+ * @see MICROVG_MONITOR_HEAP in vg_helper.h to monitor the heap usage evolution, with
+ * VG_FREETYPE_LOG_LEVEL at 3 (VEEPORT_LOGGER_LEVEL_INF).
  */
 #ifndef VG_FEATURE_FREETYPE_HEAP_SIZE
 #define VG_FEATURE_FREETYPE_HEAP_SIZE (80 * 1024)
@@ -212,7 +225,8 @@ extern "C" {
  * @see VG_FEATURE_FONT_COMPLEX_LAYOUT
  *
  * The complex layouter heap size depends on the font used by the application
- * @see MICROVG_MONITOR_HEAP in vg_helper.h to monitor the heap usage evolution.
+ * @see MICROVG_MONITOR_HEAP in vg_helper.h to monitor the heap usage evolution, with
+ * VG_HARFBUZZ_LOG_LEVEL at 3 (VEEPORT_LOGGER_LEVEL_INF).
  */
 #if VG_FEATURE_FONT_COMPLEX_LAYOUT == 1
 #define VG_FEATURE_FONT_COMPLEX_LAYOUT_HEAP_SIZE (80 * 1024)
@@ -248,97 +262,11 @@ extern "C" {
 // -----------------------------------------------------------------------------
 
 /**
- * @brief Set this define to 1 to compile the informative logs (disabled by default).
- *
- * The error logs are always compiled.
- */
-#ifndef VG_LOG_INFO_ENABLED
-#define VG_LOG_INFO_ENABLED (0)
-#endif
-
-/*
- * The logs go through the VEE Port Essentials logger when veeport_logger.h is in the include path,
- * and through "printf" otherwise, or when the toolchain does not support __has_include. Each macro
- * below can be defined by the VEE Port to route the logs elsewhere.
- */
-#if defined __has_include
-#if __has_include("veeport_logger.h")
-#define VG_LOG_VEEPORT_LOGGER_FOUND
-#endif
-#endif
-
-#ifdef VG_LOG_VEEPORT_LOGGER_FOUND
-
-#include "veeport_logger.h"
-
-/**
- * @brief Name of the MicroVG log module in the VEE Port Essentials logger.
- */
-#ifndef VG_LOG_MODULE_NAME
-#define VG_LOG_MODULE_NAME "vg"
-#endif
-
-/**
- * @brief Level of the MicroVG log module in the VEE Port Essentials logger.
- *
- * Defaults to the informative level: VG_LOG_INFO_ENABLED already selects the informative logs at
- * compile time.
+ * @brief Level of the MicroVG log module: one of the VEEPORT_LOGGER_LEVEL_* values of the VEE Port Essentials logger.
  */
 #ifndef VG_LOG_LEVEL
-#define VG_LOG_LEVEL VEEPORT_LOGGER_LEVEL_INF
+#define VG_LOG_LEVEL 2
 #endif
-
-/**
- * @brief Declares the log module, once at the top of each source file that logs.
- */
-#ifndef VG_LOG_DECLARE_MODULE
-#define VG_LOG_DECLARE_MODULE() VEEPORT_LOGGER_DEFINE_MODULE(VG_LOG_MODULE_NAME, VG_LOG_LEVEL)
-#endif
-
-/**
- * @brief Prints an error log. The format has no trailing line return.
- */
-#ifndef VG_LOG_ERROR_PRINT
-#define VG_LOG_ERROR_PRINT(...) VEEPORT_LOGGER_LOG_ERR(__VA_ARGS__)
-#endif
-
-/**
- * @brief Prints an informative log. The format has no trailing line return.
- */
-#ifndef VG_LOG_INFO_PRINT
-#define VG_LOG_INFO_PRINT(...) VEEPORT_LOGGER_LOG_INF(__VA_ARGS__)
-#endif
-
-#else // VG_LOG_VEEPORT_LOGGER_FOUND
-
-/**
- * @brief Declares the log module, once at the top of each source file that logs.
- *
- * Empty: "printf" needs no declaration.
- */
-#ifndef VG_LOG_DECLARE_MODULE
-#define VG_LOG_DECLARE_MODULE()
-#endif
-
-/**
- * @brief Prints an error log through "printf". The format has no trailing line return.
- */
-#ifndef VG_LOG_ERROR_PRINT
-// cppcheck-suppress [misra-c2012-21.6] required to use "printf"
-#include <stdio.h>
-#define VG_LOG_ERROR_PRINT(fmt, ...) (void)printf("[ERROR - MICROVG] : " fmt "\n", ## __VA_ARGS__)
-#endif
-
-/**
- * @brief Prints an informative log through "printf". The format has no trailing line return.
- */
-#ifndef VG_LOG_INFO_PRINT
-// cppcheck-suppress [misra-c2012-21.6] required to use "printf"
-#include <stdio.h>
-#define VG_LOG_INFO_PRINT(fmt, ...) (void)printf("[INFO - MICROVG] : " fmt "\n", ## __VA_ARGS__)
-#endif
-
-#endif // VG_LOG_VEEPORT_LOGGER_FOUND
 
 // -----------------------------------------------------------------------------
 // EOF
@@ -348,4 +276,4 @@ extern "C" {
 }
 #endif
 
-#endif // !defined VG_CONFIGURATION_H
+#endif // VG_CONFIGURATION_H

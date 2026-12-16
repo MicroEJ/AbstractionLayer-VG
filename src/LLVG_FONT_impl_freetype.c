@@ -11,11 +11,26 @@
  * @file
  * @brief MicroEJ MicroVG library low level API: implementation over FreeType
  * @author MicroEJ Developer Team
- * @version 8.0.3
+ * @version 8.1.0
  */
+
+// MISRA C:2012 rule 8.6 false positive: each LLVG_FONT_impl_*.c file implements the same functions under exclusive
+// conditions on VG_FEATURE_FONT, so a build compiles only one of them.
+// cppcheck-suppress-file [misra-c2012-8.6] exclusive implementations
+
+// MISRA C:2012 rules 5.9, 8.9 and 21.6 deviation: the logger of the VEE Port Essentials declares a static log level
+// in each file that logs, and prints through VEEPORT_PRINTF, which is printf unless the BSP sets it.
+// cppcheck-suppress-file [misra-c2012-5.9] logger of the VEE Port Essentials
+// cppcheck-suppress-file [misra-c2012-8.9] logger of the VEE Port Essentials
+// cppcheck-suppress-file [misra-c2012-21.6] logger of the VEE Port Essentials
 
 #include <assert.h>
 #include "vg_configuration.h"
+
+// Checked before the VG_FEATURE_FONT guard: every configuration compiles this file.
+#if defined VG_FEATURE_FONT_EXTERNAL
+#error "VG_FEATURE_FONT_EXTERNAL is replaced by VG_FEATURE_EXTERNAL_RESOURCES (see the VG Pack migration guide)"
+#endif
 
 #if defined VG_FEATURE_FONT &&                                                              \
 	(defined VG_FEATURE_FONT_FREETYPE_VECTOR || defined VG_FEATURE_FONT_FREETYPE_BITMAP) && \
@@ -27,18 +42,19 @@
 
 #include <math.h>
 #include <string.h>
+#include <inttypes.h>
 #include <aftypes.h>
 
 #include <LLVG_impl.h>
 #include <LLVG_FONT_impl.h>
 
-#if defined VG_FEATURE_FONT_EXTERNAL && (VG_FEATURE_FONT_EXTERNAL == 1)
-#include <LLEXT_RES_impl.h>
+#if defined VG_FEATURE_EXTERNAL_RESOURCES && (VG_FEATURE_EXTERNAL_RESOURCES == 1)
 #include <freetype/internal/ftmemory.h>
 #endif
 
 #include "vg_freetype.h"
 #include "vg_helper.h"
+#include "vg_log.h"
 #include "vg_outline_box.h"
 #include "vg_trace.h"
 #include "ui_util.h"
@@ -81,6 +97,17 @@ extern int32_t SNIX_get_resource(jchar *path, SNIX_resource *resource);
 // -----------------------------------------------------------------------------
 
 /*
+ * @brief Asserts that a FreeType call succeeded. The call stays out of assert() so that NDEBUG
+ * does not remove it.
+ *
+ * @param[in] error: the FreeType error code returned by the call.
+ */
+static inline void _vg_font_freetype_assert_success(FT_Error error) {
+	assert(FT_ERR(Ok) == error);
+	(void)error;
+}
+
+/*
  * @brief Disposes Freetype font when the associated Java object VectorFont is
  * garbaged collected.
  */
@@ -89,7 +116,7 @@ static void __dispose_registered_font(void *faceHandle);
 /*
  * @brief Disposes Freetype font.
  */
-static void __dispose_font(void *faceHandle);
+static void __dispose_font(FT_Face face);
 
 /*
  * @brief Opens a font that has been loaded into memory.
@@ -102,7 +129,7 @@ static void __dispose_font(void *faceHandle);
  *
  * @return FreeType error code.
  */
-static FT_Error __load_memory_font(FT_Face *face, void *data, int length);
+static FT_Error __load_memory_font(FT_Face *face, const void *data, int length);
 
 /*
  * @brief Opens a font that has been compiled with the application.
@@ -122,7 +149,7 @@ static FT_Error __load_internal_font(FT_Face *face, jchar *font_name);
  */
 static void __register_font_description(void *resource, char *buffer, uint32_t bufferLength);
 
-#if defined VG_FEATURE_FONT_EXTERNAL && (VG_FEATURE_FONT_EXTERNAL == 1)
+#if defined VG_FEATURE_EXTERNAL_RESOURCES && (VG_FEATURE_EXTERNAL_RESOURCES == 1)
 
 /*
  * @brief Opens a font that has not been compiled with the application.
@@ -134,7 +161,7 @@ static void __register_font_description(void *resource, char *buffer, uint32_t b
  *
  * @return FreeType error code.
  */
-static FT_Error __load_external_font(FT_Face *face, jchar *font_name);
+static FT_Error __load_external_font(FT_Face *face, const jchar *font_name);
 
 /*
  * @brief Reads a chunk from an external resource.
@@ -146,7 +173,8 @@ static FT_Error __load_external_font(FT_Face *face, jchar *font_name);
  * @param[in] buffer: the address of the read buffer.
  * @param[in] count: the number of bytes to read from the stream.
  *
- * @return the number of bytes effectively read by the stream.
+ * @return the number of bytes effectively read by the stream; when count is 0 (pure seek), 0 on success
+ * and a non-zero value on error.
  */
 static unsigned long __read_external_resource(FT_Stream stream, unsigned long offset, unsigned char *buffer,
                                               unsigned long count);
@@ -160,23 +188,14 @@ static unsigned long __read_external_resource(FT_Stream stream, unsigned long of
  */
 static void __close_external_resource(FT_Stream stream);
 
-#endif // VG_FEATURE_FONT_EXTERNAL
+#endif // VG_FEATURE_EXTERNAL_RESOURCES
 
 // -----------------------------------------------------------------------------
 // Global Variables
 // -----------------------------------------------------------------------------
 
-FT_Library library;
-FT_Renderer renderer;
-
-#if defined VG_FEATURE_FONT && defined VG_FEATURE_FONT_FREETYPE_VECTOR && \
-	(VG_FEATURE_FONT == VG_FEATURE_FONT_FREETYPE_VECTOR)
-const char *renderer_name = "microvg";
-#endif
-#if defined VG_FEATURE_FONT && defined VG_FEATURE_FONT_FREETYPE_BITMAP && \
-	(VG_FEATURE_FONT == VG_FEATURE_FONT_FREETYPE_BITMAP)
-const char *renderer_name = "smooth";
-#endif
+FT_Library VG_FREETYPE_library = NULL;
+FT_Renderer VG_FREETYPE_renderer = NULL;
 
 // -----------------------------------------------------------------------------
 // vg_freetype.h functions
@@ -184,30 +203,35 @@ const char *renderer_name = "smooth";
 
 // See the header file for the function documentation
 void VG_FREETYPE_initialize(void) {
-	FT_Error error = FT_Init_FreeType(&library);
-	if (FT_ERR(Ok) == error) {
-		renderer = FT_RENDERER(FT_Get_Module(library, renderer_name));
-		if (0 != renderer) {
-			VG_LOG_INFO("Freetype renderer: %s", FT_MODULE_CLASS(renderer)->module_name);
-		} else {
-			VG_LOG_ERROR("No renderer found with name %s", renderer_name);
-		}
-	} else {
-		VG_LOG_ERROR("Internal freetype error initializing library, ID = %d", error);
-	}
+#if defined VG_FEATURE_FONT && defined VG_FEATURE_FONT_FREETYPE_VECTOR && \
+	(VG_FEATURE_FONT == VG_FEATURE_FONT_FREETYPE_VECTOR)
+	// cppcheck-suppress [unreadVariable] FT_Get_Module() and VG_LOG_INFO() read it
+	const char *renderer_name = "microvg";
+#endif
+#if defined VG_FEATURE_FONT && defined VG_FEATURE_FONT_FREETYPE_BITMAP && \
+	(VG_FEATURE_FONT == VG_FEATURE_FONT_FREETYPE_BITMAP)
+	// cppcheck-suppress [unreadVariable] FT_Get_Module() and VG_LOG_INFO() read it
+	const char *renderer_name = "smooth";
+#endif
+	// a failure is an integration error: a FreeType heap too small, or a renderer module that the BSP does not build
+	_vg_font_freetype_assert_success(FT_Init_FreeType(&VG_FREETYPE_library));
+	// cppcheck-suppress [misra-c2012-11.3] a FreeType renderer starts with its module
+	VG_FREETYPE_renderer = FT_RENDERER(FT_Get_Module(VG_FREETYPE_library, renderer_name));
+	assert(NULL != VG_FREETYPE_renderer);
+	VG_LOG_INFO("Freetype renderer: %s", renderer_name);
 }
 
 // See the header file for the function documentation
 bool VG_FREETYPE_string_span(const jchar *text, jint length, jint face_handle, jfloat letter_spacing_font_units,
                              jfloat *left, jfloat *right) {
-	FT_Face face = (FT_Face)face_handle;
+	FT_Face face = VG_FREETYPE_get_face(face_handle);
 	bool has_drawn_glyph = false;
 	float pen = 0.f;
 	float span_left = 0.f;
 	float span_right = 0.f;
 
 	// Layout variables
-	FT_UInt glyph_index = 0;
+	uint32_t glyph_index = 0;
 
 	int advance_x = 0;
 	int advance_y = 0;
@@ -227,7 +251,8 @@ bool VG_FREETYPE_string_span(const jchar *text, jint length, jint face_handle, j
 
 	VG_HELPER_layout_configure(face_handle, text, length);
 
-	while (VG_HELPER_layout_load_glyph(&glyph_index, &advance_x, &advance_y, &offset_x, &offset_y)) {
+	// a glyph that FreeType cannot load stops the measure: what the glyphs before it measure is returned
+	while (VG_HELPER_layout_load_glyph(&glyph_index, &advance_x, &advance_y, &offset_x, &offset_y, NULL)) {
 		// At that point the current glyph has been loaded by Freetype
 		VG_OUTLINE_BOX_compute(&face->glyph->outline, &box);
 
@@ -276,16 +301,15 @@ bool VG_FREETYPE_string_span(const jchar *text, jint length, jint face_handle, j
 
 // See the header file for the function documentation
 jfloat VG_FREETYPE_get_scale(jint face_handle, jfloat size) {
-	FT_Face face = (FT_Face)face_handle;
+	FT_Face face = VG_FREETYPE_get_face(face_handle);
 	return size / (float)face->units_per_EM;
 }
 
 // See the header file for the function documentation
-jfloat VG_FREETYPE_string_width(jchar *text, jint length, jint face_handle, jfloat size, jfloat letter_spacing) {
+jfloat VG_FREETYPE_string_width(const jchar *text, jint length, jint face_handle, jfloat size, jfloat letter_spacing) {
 	float scaled_width = 0.f;
-	FT_Face face = (FT_Face)face_handle;
 
-	if ((size > 0) && (length > 0)) {
+	if ((size > 0.f) && (length > 0)) {
 		float scale = VG_FREETYPE_get_scale(face_handle, size);
 
 		float left = 0.f;
@@ -300,6 +324,12 @@ jfloat VG_FREETYPE_string_width(jchar *text, jint length, jint face_handle, jflo
 	return scaled_width;
 }
 
+// See the header file for the function documentation
+bool VG_FREETYPE_has_character(uint32_t code_point, jint face_handle) {
+	FT_Face face = VG_FREETYPE_get_face(face_handle);
+	return 0u != FT_Get_Char_Index(face, (FT_ULong)code_point);
+}
+
 // -----------------------------------------------------------------------------
 // LLVG_FONT_impl.h functions
 // -----------------------------------------------------------------------------
@@ -308,44 +338,55 @@ jfloat VG_FREETYPE_string_width(jchar *text, jint length, jint face_handle, jflo
 jint LLVG_FONT_IMPL_load_font(jchar *font_name, jboolean complex_layout) {
 	LOG_MICROVG_FONT_START(load);
 
-	FT_Face face = 0;
+	FT_Face face = NULL;
 	jint ret = LLVG_FONT_UNLOADED;
 
 	// Check that complex layouter is available for complex text layout
+	// cppcheck-suppress [knownConditionTrueFalse] the configuration fixes the result of this function
 	if (complex_layout && !LLVG_FONT_IMPL_has_complex_layouter()) {
 		ret = LLVG_FONT_UNLOADED;
 	} else {
 		// try to load an internal resource
 		FT_Error error = __load_internal_font(&face, font_name);
 
-#if defined VG_FEATURE_FONT_EXTERNAL && (VG_FEATURE_FONT_EXTERNAL == 1)
+#if defined VG_FEATURE_EXTERNAL_RESOURCES && (VG_FEATURE_EXTERNAL_RESOURCES == 1)
 		if (FT_ERR(Cannot_Open_Resource) == error) {
 			// try to load an external resource
 			error = __load_external_font(&face, font_name);
 		}
-#endif // VG_FEATURE_FONT_EXTERNAL
+#endif // VG_FEATURE_EXTERNAL_RESOURCES
 
+		// cppcheck-suppress [misra-c2012-10.1] FT_IS_SCALABLE of FreeType masks a signed field
 		if ((FT_ERR(Ok) == error) && (!FT_IS_SCALABLE(face) || (0U == face->units_per_EM))) {
 			// Every text measure and the drawing divide by the EM size, so a face that declares none
 			// is refused here, once, instead of being guarded in each of them.
 			VG_LOG_ERROR("Font not scalable: %s", (const char *)font_name);
-			__dispose_font((void *)face);
+			__dispose_font(face);
 		} else if (FT_ERR(Ok) == error) {
 			// Use Unicode
-			FT_Select_Charmap(face, ft_encoding_unicode);
-			VG_LOG_INFO("Freetype font loaded: %s", (const char *)font_name);
+			FT_Error charmap_error = FT_Select_Charmap(face, ft_encoding_unicode);
+			if (FT_ERR(Ok) != charmap_error) {
+				// Every character is searched in the Unicode charmap, so a face that has none draws no
+				// character: it is refused.
+				VG_LOG_ERROR("Font has no Unicode charmap: %s", (const char *)font_name);
+				__dispose_font(face);
+			} else {
+				VG_LOG_INFO("Freetype font loaded: %s", (const char *)font_name);
 
-			int32_t registered = SNI_registerResource((void *)face, (SNI_closeFunction) & __dispose_registered_font,
-			                                          &__register_font_description);
-			assert(SNI_OK == registered);
+				int32_t registered = SNI_registerResource((void *)face,
+				                                          (SNI_closeFunction) & __dispose_registered_font,
+				                                          &__register_font_description);
+				assert(SNI_OK == registered);
+				(void)registered;
 
 #if defined VG_FEATURE_FONT_COMPLEX_LAYOUT && (VG_FEATURE_FONT_COMPLEX_LAYOUT == 1)
-			if (JTRUE == complex_layout) {
-				face->face_flags |= FT_FACE_FLAG_COMPLEX_LAYOUT;
-			}
+				if ((jboolean)JTRUE == complex_layout) {
+					face->face_flags |= FT_FACE_FLAG_COMPLEX_LAYOUT;
+				}
 #endif // VG_FEATURE_FONT_COMPLEX_LAYOUT
 
-			ret = (jint)face;
+				ret = VG_FREETYPE_get_handle(face);
+			}
 		} else if (FT_ERR(Cannot_Open_Resource) != error) {
 			VG_LOG_ERROR("An error occurred during font loading: 0x%x, refer to fterrdef.h", error);
 		} else {
@@ -358,15 +399,15 @@ jint LLVG_FONT_IMPL_load_font(jchar *font_name, jboolean complex_layout) {
 }
 
 // See the header file for the function documentation
-jfloat LLVG_FONT_IMPL_string_width(jchar *text, jint faceHandle, jfloat size, jfloat letterSpacing) {
+jfloat LLVG_FONT_IMPL_string_width(jchar *text, jint offset, jint length, jint faceHandle, jfloat size,
+                                   jfloat letterSpacing) {
 	LOG_MICROVG_FONT_START(stringWidth);
 	jfloat ret;
 
 	if (LLVG_FONT_UNLOADED == faceHandle) {
 		ret = (jfloat)LLVG_RESOURCE_CLOSED;
 	} else {
-		int length = (int)SNI_getArrayLength(text);
-		ret = VG_FREETYPE_string_width(text, length, faceHandle, size, letterSpacing);
+		ret = VG_FREETYPE_string_width(&text[offset], length, faceHandle, size, letterSpacing);
 	}
 
 	LOG_MICROVG_FONT_END(stringWidth);
@@ -374,20 +415,20 @@ jfloat LLVG_FONT_IMPL_string_width(jchar *text, jint faceHandle, jfloat size, jf
 }
 
 // See the header file for the function documentation
-jfloat LLVG_FONT_IMPL_string_height(jchar *text, jint faceHandle, jfloat size) {
+jfloat LLVG_FONT_IMPL_string_height(jchar *text, jint offset, jint length, jint faceHandle, jfloat size) {
 	LOG_MICROVG_FONT_START(stringHeight);
 	jfloat ret;
 
 	if (LLVG_FONT_UNLOADED == faceHandle) {
 		ret = (jfloat)LLVG_RESOURCE_CLOSED;
 	} else {
-		FT_Face face = (FT_Face)faceHandle;
+		FT_Face face = VG_FREETYPE_get_face(faceHandle);
 		float scaled_height = 0.f;
 
 		// This fold is the vertical twin of VG_FREETYPE_string_span(), and it stays separate: it
 		// folds boxes where they are loaded rather than at a pen position, so one shared core
 		// would have to carry a horizontal axis this function never advances.
-		if (size > 0) {
+		if (size > 0.f) {
 			float scale = VG_FREETYPE_get_scale(faceHandle, size);
 
 			float drawn_y_top = 0.f;
@@ -399,7 +440,7 @@ jfloat LLVG_FONT_IMPL_string_height(jchar *text, jint faceHandle, jfloat size) {
 			bool has_drawn_glyph = false;
 
 			// Layout variables
-			FT_UInt glyph_index = 0;
+			uint32_t glyph_index = 0;
 
 			int advance_x = 0;
 			int advance_y = 0;
@@ -409,10 +450,10 @@ jfloat LLVG_FONT_IMPL_string_height(jchar *text, jint faceHandle, jfloat size) {
 			// Box the current glyph draws, control points excluded.
 			VG_OUTLINE_BOX box = { .x_min = 0.f, .x_max = 0.f, .y_min = 0.f, .y_max = 0.f, .empty = true };
 
-			int length = (int)SNI_getArrayLength(text);
-			VG_HELPER_layout_configure(faceHandle, text, length);
+			VG_HELPER_layout_configure(faceHandle, &text[offset], length);
 
-			while (VG_HELPER_layout_load_glyph(&glyph_index, &advance_x, &advance_y, &offset_x, &offset_y)) {
+			// a glyph that FreeType cannot load stops the measure: what the glyphs before it measure is returned
+			while (VG_HELPER_layout_load_glyph(&glyph_index, &advance_x, &advance_y, &offset_x, &offset_y, NULL)) {
 				// At that point the current glyph has been loaded by Freetype
 				VG_OUTLINE_BOX_compute(&face->glyph->outline, &box);
 
@@ -449,12 +490,12 @@ jfloat LLVG_FONT_IMPL_get_baseline_position(jint faceHandle, jfloat size) {
 	if (LLVG_FONT_UNLOADED == faceHandle) {
 		ret = (jfloat)LLVG_RESOURCE_CLOSED;
 	} else {
-		FT_Face face = (FT_Face)faceHandle;
+		FT_Face face = VG_FREETYPE_get_face(faceHandle);
 		float advance_y = 0.f;
 
-		if (size > 0) {
+		if (size > 0.f) {
 			float scale = VG_FREETYPE_get_scale(faceHandle, size);
-			advance_y = (face->ascender * scale);
+			advance_y = ((float)face->ascender * scale);
 		}
 		ret = advance_y;
 	}
@@ -471,10 +512,10 @@ jfloat LLVG_FONT_IMPL_get_height(jint faceHandle, jfloat size) {
 	if (LLVG_FONT_UNLOADED == faceHandle) {
 		ret = (jfloat)LLVG_RESOURCE_CLOSED;
 	} else {
-		FT_Face face = (FT_Face)faceHandle;
+		FT_Face face = VG_FREETYPE_get_face(faceHandle);
 		float scaled_height = 0.f;
 
-		if (size > 0) {
+		if (size > 0.f) {
 			scaled_height = face->height * VG_FREETYPE_get_scale(faceHandle, size);
 		}
 
@@ -488,9 +529,11 @@ jfloat LLVG_FONT_IMPL_get_height(jint faceHandle, jfloat size) {
 // See the header file for the function documentation
 void LLVG_FONT_IMPL_dispose(jint faceHandle) {
 	// unregister the resource since the VEE does not need to call it anymore
-	int32_t unregistered = SNI_unregisterResource((void *)faceHandle, (SNI_closeFunction) & __dispose_registered_font);
+	FT_Face face = VG_FREETYPE_get_face(faceHandle);
+	int32_t unregistered = SNI_unregisterResource(face, (SNI_closeFunction) & __dispose_registered_font);
 	assert(SNI_OK == unregistered);
-	__dispose_font((void *)faceHandle);
+	(void)unregistered;
+	__dispose_font(face);
 }
 
 // See the header file for the function documentation
@@ -506,27 +549,25 @@ bool LLVG_FONT_IMPL_has_complex_layouter(void) {
 // Internal functions
 // -----------------------------------------------------------------------------
 
-static void __dispose_font(void *faceHandle) {
-	FT_Face face = (FT_Face)faceHandle;
-
-#if defined VG_FEATURE_FONT_EXTERNAL && (VG_FEATURE_FONT_EXTERNAL == 1)
-	// FT_Done_Face() frees the stream of a memory font and only closes the stream this CCO allocated
+static void __dispose_font(FT_Face face) {
+#if defined VG_FEATURE_EXTERNAL_RESOURCES && (VG_FEATURE_EXTERNAL_RESOURCES == 1)
+	// FT_Done_Face() frees the stream of a memory font and only closes the stream this Abstraction Layer allocated
 	// for an external font, so the stream is read here, before it can be freed. Freetype doesn't
 	// recommend to read the flag FT_FACE_FLAG_EXTERNAL_STREAM.
 	FT_Stream stream = face->stream;
 	bool is_own_stream = (&__close_external_resource == stream->close);
-#endif // VG_FEATURE_FONT_EXTERNAL
+#endif // VG_FEATURE_EXTERNAL_RESOURCES
 
 	// The layouter's state holds this face and reads through it for its whole life, so it goes first.
-	VG_HELPER_layout_dispose((int)faceHandle);
+	VG_HELPER_layout_dispose(VG_FREETYPE_get_handle(face));
 
-	FT_Done_Face(face);
+	_vg_font_freetype_assert_success(FT_Done_Face(face));
 
-#if defined VG_FEATURE_FONT_EXTERNAL && (VG_FEATURE_FONT_EXTERNAL == 1)
+#if defined VG_FEATURE_EXTERNAL_RESOURCES && (VG_FEATURE_EXTERNAL_RESOURCES == 1)
 	if (is_own_stream) {
-		ft_mem_free(library->memory, stream);
+		ft_mem_free(VG_FREETYPE_library->memory, stream);
 	}
-#endif // VG_FEATURE_FONT_EXTERNAL
+#endif // VG_FEATURE_EXTERNAL_RESOURCES
 }
 
 /*
@@ -540,8 +581,8 @@ static void __dispose_registered_font(void *faceHandle) {
 	__dispose_font(faceHandle);
 }
 
-static FT_Error __load_memory_font(FT_Face *face, void *data, int length) {
-	return FT_New_Memory_Face(library, data, length, 0, face);
+static FT_Error __load_memory_font(FT_Face *face, const void *data, int length) {
+	return FT_New_Memory_Face(VG_FREETYPE_library, data, length, 0, face);
 }
 
 static FT_Error __load_internal_font(FT_Face *face, jchar *font_name) {
@@ -556,9 +597,9 @@ static FT_Error __load_internal_font(FT_Face *face, jchar *font_name) {
 	return error;
 }
 
-#if defined VG_FEATURE_FONT_EXTERNAL && (VG_FEATURE_FONT_EXTERNAL == 1)
+#if defined VG_FEATURE_EXTERNAL_RESOURCES && (VG_FEATURE_EXTERNAL_RESOURCES == 1)
 
-static FT_Error __load_external_font(FT_Face *face, jchar *font_name) {
+static FT_Error __load_external_font(FT_Face *face, const jchar *font_name) {
 	FT_Error error;
 
 	// try to load an external resource (respect LLEXT_RES_open path naming convention)
@@ -577,14 +618,20 @@ static FT_Error __load_external_font(FT_Face *face, jchar *font_name) {
 			error = __load_memory_font(face, (void *)base_address, resource_size);
 
 			// we can close the resource because we know its address
-			LLEXT_RES_close(resource_id);
+			int32_t closed = LLEXT_RES_close(resource_id);
+			if ((FT_ERR(Ok) == error) && (LLEXT_RES_OK != closed)) {
+				// the font reads the resource at its address: a resource that cannot be closed is refused
+				__dispose_font((void *)*face);
+				error = FT_ERR(Cannot_Open_Resource);
+			}
 		} else {
 			// load the font as external font
 
 			FT_Open_Args args;
 			args.flags = FT_OPEN_STREAM;
 			args.driver = NULL;
-			args.stream = (FT_StreamRec *)ft_mem_alloc(library->memory, sizeof(FT_StreamRec), &error);
+			// cppcheck-suppress [misra-c2012-11.5] the FreeType allocator returns the address of a stream record
+			args.stream = (FT_StreamRec *)ft_mem_alloc(VG_FREETYPE_library->memory, sizeof(FT_StreamRec), &error);
 
 			if (FT_ERR(Ok) == error) {
 				args.stream->base = NULL;
@@ -595,7 +642,7 @@ static FT_Error __load_external_font(FT_Face *face, jchar *font_name) {
 				args.stream->read = &__read_external_resource;
 				args.stream->close = &__close_external_resource;
 
-				error = FT_Open_Face(library, &args, 0, face);
+				error = FT_Open_Face(VG_FREETYPE_library, &args, 0, face);
 			} else {
 				error = FT_ERR(Out_Of_Memory);
 			}
@@ -609,19 +656,35 @@ static FT_Error __load_external_font(FT_Face *face, jchar *font_name) {
 
 static unsigned long __read_external_resource(FT_Stream stream, unsigned long offset, unsigned char *buffer,
                                               unsigned long count) {
-	int32_t size = count;
+	unsigned long ret = 0u;
 	RES_ID resource_id = (RES_ID)(stream->descriptor.value);
-	LLEXT_RES_seek(resource_id, offset);
-	LLEXT_RES_read(resource_id, buffer, &size);
-	return size;
+	if (LLEXT_RES_OK != LLEXT_RES_seek(resource_id, offset)) {
+		VG_LOG_ERROR("Cannot seek external font resource %" PRId32 " to %lu", resource_id, offset);
+		// FreeType stream contract: a pure seek (count == 0) returns non-zero on error, a read returns 0 bytes.
+		ret = (0u == count) ? 1u : 0u;
+	} else {
+		// a pure seek (count == 0) has nothing more to do
+		if (0u < count) {
+			int32_t size = (int32_t)count;
+			int32_t status = LLEXT_RES_read(resource_id, buffer, &size);
+			if ((LLEXT_RES_OK == status) || (LLEXT_RES_EOF == status)) {
+				ret = (unsigned long)size;
+			} else {
+				VG_LOG_ERROR("Cannot read external font resource %" PRId32 ": %" PRId32, resource_id, status);
+			}
+		}
+	}
+	return ret;
 }
 
 static void __close_external_resource(FT_Stream stream) {
 	RES_ID resource_id = (RES_ID)(stream->descriptor.value);
-	LLEXT_RES_close(resource_id);
+	int32_t closed = LLEXT_RES_close(resource_id);
+	assert(LLEXT_RES_OK == closed);
+	(void)closed;
 }
 
-#endif // VG_FEATURE_FONT_EXTERNAL
+#endif // VG_FEATURE_EXTERNAL_RESOURCES
 
 static void __register_font_description(void *resource, char *buffer, uint32_t bufferLength) {
 	(void)resource;
@@ -632,15 +695,14 @@ static void __register_font_description(void *resource, char *buffer, uint32_t b
 // TestResource functions
 // -----------------------------------------------------------------------------
 
-jlong Java_com_microej_microvg_test_TestResource_getSNICloseFunctionForFont(void) {
-	return (jlong) & __dispose_registered_font;
+// The Core Engine finds this SNI native by its name: no header declares it.
+jlong Java_com_microej_microvg_test_internal_TestResource_getSNICloseFunctionForFont(void);
+
+jlong Java_com_microej_microvg_test_internal_TestResource_getSNICloseFunctionForFont(void) {
+	return (jlong)(uintptr_t)&__dispose_registered_font;
 }
 
-// cppcheck-suppress [misra-c2012-3.2]
-#endif \
-    // defined VG_FEATURE_FONT && \
-    // (defined VG_FEATURE_FONT_FREETYPE_VECTOR || defined VG_FEATURE_FONT_FREETYPE_BITMAP) && \
-    // (VG_FEATURE_FONT == VG_FEATURE_FONT_FREETYPE_VECTOR || VG_FEATURE_FONT == VG_FEATURE_FONT_FREETYPE_BITMAP)
+#endif // VG_FEATURE_FONT == VG_FEATURE_FONT_FREETYPE_VECTOR || VG_FEATURE_FONT_FREETYPE_BITMAP
 
 // -----------------------------------------------------------------------------
 // EOF

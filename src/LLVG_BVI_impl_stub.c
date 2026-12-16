@@ -10,7 +10,7 @@
  * @brief MicroVG library low level API: stubbed implementation of LLVG_BVI_impl.h.
  *
  * @author MicroEJ Developer Team
- * @version 8.0.3
+ * @version 8.1.0
  */
 
 #include "vg_configuration.h"

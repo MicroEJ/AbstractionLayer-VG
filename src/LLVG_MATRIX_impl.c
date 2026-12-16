@@ -3,6 +3,8 @@
  *
  * Copyright 2021-2026 MicroEJ Corp. All rights reserved.
  * MicroEJ Corp. PROPRIETARY/CONFIDENTIAL. Use is subject to license terms.
+ *
+ * Build: 7E4D1F7C
  */
 
 /**
@@ -10,7 +12,7 @@
  * @brief MicroEJ MicroVG library low level API: basic implementation
  * of matrix APIs.
  * @author MicroEJ Developer Team
- * @version 8.0.3
+ * @version 8.1.0
  */
 
 // -----------------------------------------------------------------------------
@@ -25,6 +27,21 @@
 #include "vg_helper.h"
 
 // -----------------------------------------------------------------------------
+// Macros and Defines
+// -----------------------------------------------------------------------------
+
+// Index of each element of the 3x3 matrix, stored row by row
+#define MATRIX_ROW0_COL0 0
+#define MATRIX_ROW0_COL1 1
+#define MATRIX_ROW0_COL2 2
+#define MATRIX_ROW1_COL0 3
+#define MATRIX_ROW1_COL1 4
+#define MATRIX_ROW1_COL2 5
+#define MATRIX_ROW2_COL0 6
+#define MATRIX_ROW2_COL1 7
+#define MATRIX_ROW2_COL2 8
+
+// -----------------------------------------------------------------------------
 // LLVG_MATRIX_impl.h functions
 // -----------------------------------------------------------------------------
 
@@ -35,35 +52,44 @@ void LLVG_MATRIX_IMPL_identity(jfloat *matrix) {
 
 // See the header file for the function documentation
 void LLVG_MATRIX_IMPL_copy(jfloat *dest, const jfloat *src) {
-	(void)memcpy((void *)dest, (void *)src, sizeof(float) * (size_t)LLVG_MATRIX_SIZE);
+	(void)memcpy(dest, src, sizeof(float) * (size_t)LLVG_MATRIX_SIZE);
 }
 
 // See the header file for the function documentation
 void LLVG_MATRIX_IMPL_multiply(jfloat *dest, const jfloat *a, const jfloat *b) {
-	dest[0] = (a[0] * b[0]) + (a[1] * b[3]) + (a[2] * b[6]);
-	dest[1] = (a[0] * b[1]) + (a[1] * b[4]) + (a[2] * b[7]);
-	dest[2] = (a[0] * b[2]) + (a[1] * b[5]) + (a[2] * b[8]);
+	dest[MATRIX_ROW0_COL0] = (a[MATRIX_ROW0_COL0] * b[MATRIX_ROW0_COL0]) + (a[MATRIX_ROW0_COL1] * b[MATRIX_ROW1_COL0]) +
+	                         (a[MATRIX_ROW0_COL2] * b[MATRIX_ROW2_COL0]);
+	dest[MATRIX_ROW0_COL1] = (a[MATRIX_ROW0_COL0] * b[MATRIX_ROW0_COL1]) + (a[MATRIX_ROW0_COL1] * b[MATRIX_ROW1_COL1]) +
+	                         (a[MATRIX_ROW0_COL2] * b[MATRIX_ROW2_COL1]);
+	dest[MATRIX_ROW0_COL2] = (a[MATRIX_ROW0_COL0] * b[MATRIX_ROW0_COL2]) + (a[MATRIX_ROW0_COL1] * b[MATRIX_ROW1_COL2]) +
+	                         (a[MATRIX_ROW0_COL2] * b[MATRIX_ROW2_COL2]);
 
-	dest[3] = (a[3] * b[0]) + (a[4] * b[3]) + (a[5] * b[6]);
-	dest[4] = (a[3] * b[1]) + (a[4] * b[4]) + (a[5] * b[7]);
-	dest[5] = (a[3] * b[2]) + (a[4] * b[5]) + (a[5] * b[8]);
+	dest[MATRIX_ROW1_COL0] = (a[MATRIX_ROW1_COL0] * b[MATRIX_ROW0_COL0]) + (a[MATRIX_ROW1_COL1] * b[MATRIX_ROW1_COL0]) +
+	                         (a[MATRIX_ROW1_COL2] * b[MATRIX_ROW2_COL0]);
+	dest[MATRIX_ROW1_COL1] = (a[MATRIX_ROW1_COL0] * b[MATRIX_ROW0_COL1]) + (a[MATRIX_ROW1_COL1] * b[MATRIX_ROW1_COL1]) +
+	                         (a[MATRIX_ROW1_COL2] * b[MATRIX_ROW2_COL1]);
+	dest[MATRIX_ROW1_COL2] = (a[MATRIX_ROW1_COL0] * b[MATRIX_ROW0_COL2]) + (a[MATRIX_ROW1_COL1] * b[MATRIX_ROW1_COL2]) +
+	                         (a[MATRIX_ROW1_COL2] * b[MATRIX_ROW2_COL2]);
 
-	dest[6] = (a[6] * b[0]) + (a[7] * b[3]) + (a[8] * b[6]);
-	dest[7] = (a[6] * b[1]) + (a[7] * b[4]) + (a[8] * b[7]);
-	dest[8] = (a[6] * b[2]) + (a[7] * b[5]) + (a[8] * b[8]);
+	dest[MATRIX_ROW2_COL0] = (a[MATRIX_ROW2_COL0] * b[MATRIX_ROW0_COL0]) + (a[MATRIX_ROW2_COL1] * b[MATRIX_ROW1_COL0]) +
+	                         (a[MATRIX_ROW2_COL2] * b[MATRIX_ROW2_COL0]);
+	dest[MATRIX_ROW2_COL1] = (a[MATRIX_ROW2_COL0] * b[MATRIX_ROW0_COL1]) + (a[MATRIX_ROW2_COL1] * b[MATRIX_ROW1_COL1]) +
+	                         (a[MATRIX_ROW2_COL2] * b[MATRIX_ROW2_COL1]);
+	dest[MATRIX_ROW2_COL2] = (a[MATRIX_ROW2_COL0] * b[MATRIX_ROW0_COL2]) + (a[MATRIX_ROW2_COL1] * b[MATRIX_ROW1_COL2]) +
+	                         (a[MATRIX_ROW2_COL2] * b[MATRIX_ROW2_COL2]);
 }
 
 // See the header file for the function documentation
 void LLVG_MATRIX_IMPL_setTranslate(jfloat *matrix, jfloat x, jfloat y) {
-	matrix[0] = 1.0f;
-	matrix[1] = 0.0f;
-	matrix[2] = x;
-	matrix[3] = 0.0f;
-	matrix[4] = 1.0f;
-	matrix[5] = y;
-	matrix[6] = 0.0f;
-	matrix[7] = 0.0f;
-	matrix[8] = 1.0f;
+	matrix[MATRIX_ROW0_COL0] = 1.0f;
+	matrix[MATRIX_ROW0_COL1] = 0.0f;
+	matrix[MATRIX_ROW0_COL2] = x;
+	matrix[MATRIX_ROW1_COL0] = 0.0f;
+	matrix[MATRIX_ROW1_COL1] = 1.0f;
+	matrix[MATRIX_ROW1_COL2] = y;
+	matrix[MATRIX_ROW2_COL0] = 0.0f;
+	matrix[MATRIX_ROW2_COL1] = 0.0f;
+	matrix[MATRIX_ROW2_COL2] = 1.0f;
 }
 
 // See the header file for the function documentation
@@ -97,19 +123,22 @@ void LLVG_MATRIX_IMPL_setConcat(jfloat *dest, const jfloat *a, const jfloat *b) 
 
 // See the header file for the function documentation
 void LLVG_MATRIX_IMPL_translate(jfloat *matrix, jfloat x, jfloat y) {
-	matrix[2] = (matrix[0] * x) + (matrix[1] * y) + matrix[2];
-	matrix[5] = (matrix[3] * x) + (matrix[4] * y) + matrix[5];
-	matrix[8] = (matrix[6] * x) + (matrix[7] * y) + matrix[8];
+	matrix[MATRIX_ROW0_COL2] = (matrix[MATRIX_ROW0_COL0] * x) + (matrix[MATRIX_ROW0_COL1] * y) +
+	                           matrix[MATRIX_ROW0_COL2];
+	matrix[MATRIX_ROW1_COL2] = (matrix[MATRIX_ROW1_COL0] * x) + (matrix[MATRIX_ROW1_COL1] * y) +
+	                           matrix[MATRIX_ROW1_COL2];
+	matrix[MATRIX_ROW2_COL2] = (matrix[MATRIX_ROW2_COL0] * x) + (matrix[MATRIX_ROW2_COL1] * y) +
+	                           matrix[MATRIX_ROW2_COL2];
 }
 
 // See the header file for the function documentation
 void LLVG_MATRIX_IMPL_scale(jfloat *matrix, jfloat scaleX, jfloat scaleY) {
-	matrix[0] *= scaleX;
-	matrix[1] *= scaleY;
-	matrix[3] *= scaleX;
-	matrix[4] *= scaleY;
-	matrix[6] *= scaleX;
-	matrix[7] *= scaleY;
+	matrix[MATRIX_ROW0_COL0] *= scaleX;
+	matrix[MATRIX_ROW0_COL1] *= scaleY;
+	matrix[MATRIX_ROW1_COL0] *= scaleX;
+	matrix[MATRIX_ROW1_COL1] *= scaleY;
+	matrix[MATRIX_ROW2_COL0] *= scaleX;
+	matrix[MATRIX_ROW2_COL1] *= scaleY;
 }
 
 // See the header file for the function documentation
@@ -122,17 +151,17 @@ void LLVG_MATRIX_IMPL_rotate(jfloat *matrix, jfloat angleDegrees) {
 
 	float tmp;
 
-	tmp = (cosAngle * matrix[0]) + (sinAngle * matrix[1]);
-	matrix[1] = (cosAngle * matrix[1]) - (sinAngle * matrix[0]);
-	matrix[0] = tmp;
+	tmp = (cosAngle * matrix[MATRIX_ROW0_COL0]) + (sinAngle * matrix[MATRIX_ROW0_COL1]);
+	matrix[MATRIX_ROW0_COL1] = (cosAngle * matrix[MATRIX_ROW0_COL1]) - (sinAngle * matrix[MATRIX_ROW0_COL0]);
+	matrix[MATRIX_ROW0_COL0] = tmp;
 
-	tmp = (cosAngle * matrix[3]) + (sinAngle * matrix[4]);
-	matrix[4] = (cosAngle * matrix[4]) - (sinAngle * matrix[3]);
-	matrix[3] = tmp;
+	tmp = (cosAngle * matrix[MATRIX_ROW1_COL0]) + (sinAngle * matrix[MATRIX_ROW1_COL1]);
+	matrix[MATRIX_ROW1_COL1] = (cosAngle * matrix[MATRIX_ROW1_COL1]) - (sinAngle * matrix[MATRIX_ROW1_COL0]);
+	matrix[MATRIX_ROW1_COL0] = tmp;
 
-	tmp = (cosAngle * matrix[6]) + (sinAngle * matrix[7]);
-	matrix[7] = (cosAngle * matrix[7]) - (sinAngle * matrix[6]);
-	matrix[6] = tmp;
+	tmp = (cosAngle * matrix[MATRIX_ROW2_COL0]) + (sinAngle * matrix[MATRIX_ROW2_COL1]);
+	matrix[MATRIX_ROW2_COL1] = (cosAngle * matrix[MATRIX_ROW2_COL1]) - (sinAngle * matrix[MATRIX_ROW2_COL0]);
+	matrix[MATRIX_ROW2_COL0] = tmp;
 }
 
 // See the header file for the function documentation
@@ -189,14 +218,14 @@ void LLVG_MATRIX_IMPL_postConcat(jfloat *matrix, const jfloat *other) {
 // See the header file for the function documentation
 void LLVG_MATRIX_IMPL_transformPoint(jfloat *x, jfloat *y, const jfloat *matrix) {
 	// transform width
-	jfloat tw = (*x * matrix[(2 * 3) + 0]) + (*y * matrix[(2 * 3) + 1]) + matrix[(2 * 3) + 2];
+	jfloat tw = (*x * matrix[MATRIX_ROW2_COL0]) + (*y * matrix[MATRIX_ROW2_COL1]) + matrix[MATRIX_ROW2_COL2];
 	if (tw <= 0.0f) {
 		*x = 0;
 		*y = 0;
 	} else {
 		// transform x and y
-		jfloat tx = (*x * matrix[(0 * 3) + 0]) + (*y * matrix[(0 * 3) + 1]) + matrix[(0 * 3) + 2];
-		jfloat ty = (*x * matrix[(1 * 3) + 0]) + (*y * matrix[(1 * 3) + 1]) + matrix[(1 * 3) + 2];
+		jfloat tx = (*x * matrix[MATRIX_ROW0_COL0]) + (*y * matrix[MATRIX_ROW0_COL1]) + matrix[MATRIX_ROW0_COL2];
+		jfloat ty = (*x * matrix[MATRIX_ROW1_COL0]) + (*y * matrix[MATRIX_ROW1_COL1]) + matrix[MATRIX_ROW1_COL2];
 
 		// compute projected x and y
 		*x = tx / tw;

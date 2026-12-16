@@ -5,9 +5,57 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## Since 8.0.3
+For the changes of each VG Pack release and how to upgrade, read the [VG Pack changelog](https://docs.microej.com/en/latest/VEEPortingGuide/vgChangeLog.html) and the [VG Pack migration guide](https://docs.microej.com/en/latest/VEEPortingGuide/vgMigrationGuide.html).
 
-Since the version **8.0.3**, refer to the [VG Pack's changelog](https://docs.microej.com/en/latest/VEEPortingGuide/vgChangeLog.html), section `C Module MicroVG`.
+## [8.1.0] - 2026-12-16
+
+- Compatible with MicroEJ VG Pack 1.9.x.
+
+### Added
+
+- Draw a MicroUI `RenderableString` of a vector font from an image recorded once.
+- Add the values `VG_FEATURE_PATH_NONE` and `VG_FEATURE_FONT_NONE` to disable the paths or the fonts from a define of the BSP.
+  Migration: compare the value of `VG_FEATURE_PATH` and `VG_FEATURE_FONT`, which are now always defined.
+- Add `VG_FREETYPE_has_character()` to know whether a font has a glyph for a character.
+- Implement `UI_FONT_has_character()` and `UI_FONT_string_width()` of the MicroUI Abstraction Layer for vector fonts.
+- Add `vg_version.h`, which gives the version of this Abstraction Layer and the versions of the packs it requires.
+- Add the logs `VG_LOG_WARNING()` and `VG_LOG_DEBUG()`.
+- Implement the native `VGFeatures.getFeatures()` of the MicroVG testsuite 4.6.0.
+
+### Changed
+
+- Require the MicroUI Abstraction Layer 14.6.0.
+- Stop the build when the version of the UI Pack or of the VG Pack is not supported (see `vg_version.h`).
+- Replace `VG_FEATURE_FONT_EXTERNAL` with `VG_FEATURE_EXTERNAL_RESOURCES`, for the external fonts and vector images.
+  Migration: the build stops on the old define, see the VG Pack migration guide.
+- Stop the build when `VG_FEATURE_EXTERNAL_RESOURCES` is `1` and `LLEXT_RES_impl.h` is not found.
+- Read the offset and the length that the VG Pack 1.9.0 adds to the text functions of its Low Level API.
+- Rename the global variables `library` and `renderer` to `VG_FREETYPE_library` and `VG_FREETYPE_renderer`.
+- Add the parameter `error` to `VG_HELPER_layout_load_glyph()`.
+- Move the sources to `inc/` and `src/`.
+- Set the default log level `VG_LOG_LEVEL` to 2 (warning) in place of 3 (info).
+- Change the prefix of the logs from `MICROVG` to `microvg`.
+- Refuse to load an external font read in place when its resource fails to close.
+- Stop a debug build on an unexpected FreeType error.
+- Stop supporting the test `TestResource` of the MicroVG testsuite 4.5.0 and older on the device.
+
+### Fixed
+
+- Report an error when the read of an external font resource fails, instead of using wrong bytes.
+- Refuse to load a font that has no Unicode charmap, which drew no character.
+- Report an error when FreeType cannot load a glyph, instead of drawing the previous glyph again.
+- Fix the uninitialized value that the string drawings returned when MicroUI refused the drawing.
+- Fix the build with GCC 14 and the newlib C library.
+- Fix the build with `VG_FEATURE_GRADIENT_FIRST_COLOR`.
+- Fix the warnings of GCC `-Wall -Wextra -Wdouble-promotion`.
+- Fix deviations to MISRA C:2012.
+
+### Removed
+
+- Remove `VG_LOG_ERROR_PRINT()`, `VG_LOG_INFO_PRINT()` and `VG_LOG_INFO_ENABLED`.
+  Migration: set `VG_LOG_LEVEL`, to 3 for the info logs.
+- Remove the deprecated `MEJ_LOG_ERROR_MICROVG()` and `MEJ_LOG_INFO_MICROVG()`.
+- Remove the weak `LLUI_DISPLAY_waitAsynchronousDrawingEnd()`, which served the UI Packs 14.4.0 to 14.5.1.
 
 ## [8.0.3] - 2026-10-06
 

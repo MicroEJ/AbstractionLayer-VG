@@ -3,7 +3,7 @@
  * MicroEJ Corp. PROPRIETARY/CONFIDENTIAL. Use is subject to license terms.
  */
 
-#if !defined VG_DRAWING_H
+#ifndef VG_DRAWING_H
 #define VG_DRAWING_H
 #ifdef __cplusplus
 extern "C" {
@@ -17,6 +17,8 @@ extern "C" {
  * library.
  *
  * @see ui_drawing.h
+ * @author MicroEJ Developer Team
+ * @version 8.1.0
  */
 
 // --------------------------------------------------------------------------------

@@ -3,9 +3,11 @@
  *
  * Copyright 2023-2026 MicroEJ Corp. All rights reserved.
  * MicroEJ Corp. PROPRIETARY/CONFIDENTIAL. Use is subject to license terms.
+ *
+ * Build: 7E4D1F7C
  */
 
-#if !defined VG_TRACE_H
+#ifndef VG_TRACE_H
 #define VG_TRACE_H
 
 #if defined __cplusplus
@@ -28,15 +30,15 @@ extern "C" {
  * 		LLTRACE_record_event_u32(LLVG_TRACE_group, MY_EVENT_OFFSET, my_event_data);
  *
  * @author MicroEJ Developer Team
- * @version 8.0.3
+ * @version 8.1.0
  */
 
 // -----------------------------------------------------------------------------
 // Includes
 // -----------------------------------------------------------------------------
 
-// include "ui_log.h" for bakcward compatibility with UI Pack [14.4.0-14.5.1]
-#include "ui_log.h"
+#include "ui_trace.h"
+#include <LLVG_impl.h>
 
 // -----------------------------------------------------------------------------
 // Defines
@@ -70,15 +72,9 @@ extern "C" {
 /**
  * @brief Useful macros to concatenate easily some strings and defines.
  */
+// cppcheck-suppress [misra-c2012-20.10] the concatenation builds the name of a function or of a trace
 #define CONCAT_STRINGS(p, s) p ## s
 #define CONCAT_DEFINES(p, s) CONCAT_STRINGS(p, s)
-
-/**
- * @brief Macro UI_TRACE_IMAGE is only available in UI Pack >= 14.5.2
- */
-#ifndef UI_TRACE_IMAGE
-#define UI_TRACE_IMAGE UI_LOG_BUFFER
-#endif
 
 /**
  * @brief Macro to add an event and its type.
@@ -92,11 +88,7 @@ extern "C" {
 
 /**
  * @brief Macros to call the trace functions.
- * Macro UI_TRACE_COUNT_ARGS is only available in UI Pack >= 14.5.2
  */
-#ifndef UI_TRACE_COUNT_ARGS
-#define UI_TRACE_COUNT_ARGS UI_LOG_COUNT_ARGS
-#endif
 #define VG_TRACE_FUNCTION(...) CONCAT(LLTRACE_record_event_u32x, UI_TRACE_COUNT_ARGS(__VA_ARGS__))
 #define VG_TRACE_OFFSET(fn) CONCAT(VG_TRACE_, fn)
 #define VG_TRACE_PARAMS(fn, ...) LLVG_TRACE_group, VG_TRACE_OFFSET(fn), __VA_ARGS__
@@ -104,7 +96,7 @@ extern "C" {
 /**
  * @brief Add the image's address as a trace
  */
-#define VG_TRACE_IMAGE(img) ((uint32_t)((img)->data))
+#define VG_TRACE_IMAGE(img) VG_TRACE_get_image_address(img)
 
 /**
  * @brief Starts a VG trace (at least one parameter is required)
@@ -136,6 +128,22 @@ extern "C" {
 extern int32_t LLVG_TRACE_group;
 
 // -----------------------------------------------------------------------------
+// Functions
+// -----------------------------------------------------------------------------
+
+/**
+ * @brief Gets the address of the data of an image, as the value that a trace records.
+ *
+ * @param[in] image: the image.
+ *
+ * @return the address of the data of the image, as a trace argument.
+ */
+static inline uint32_t VG_TRACE_get_image_address(const MICROVG_Image *image) {
+	// cppcheck-suppress [misra-c2012-11.6] a trace records the address of the image data as an integer
+	return (uint32_t)image->data;
+}
+
+// -----------------------------------------------------------------------------
 // EOF
 // -----------------------------------------------------------------------------
 
@@ -143,4 +151,4 @@ extern int32_t LLVG_TRACE_group;
 }
 #endif
 
-#endif // !defined VG_TRACE_H
+#endif // VG_TRACE_H

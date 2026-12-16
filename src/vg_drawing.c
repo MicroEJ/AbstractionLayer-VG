@@ -3,6 +3,8 @@
  *
  * Copyright 2023-2026 MicroEJ Corp. All rights reserved.
  * MicroEJ Corp. PROPRIETARY/CONFIDENTIAL. Use is subject to license terms.
+ *
+ * Build: 7E4D1F7C
  */
 
 /*
@@ -15,9 +17,17 @@
  * library.
  *
  * @author MicroEJ Developer Team
- * @version 8.0.3
+ * @version 8.1.0
  * @see ui_drawing.c
  */
+
+// MISRA C:2012 rule 8.6 deviation: each weak function is a default implementation that the BSP can override
+// with a strong definition. The linker keeps the strong definition, and it refuses two strong definitions.
+// cppcheck-suppress-file [misra-c2012-8.6] weak default implementation
+
+// MISRA C:2012 rule 8.9 deviation: the dispatch tables stay at file scope, grouped by drawing function, so the
+// drawer that each format selects reads at a glance.
+// cppcheck-suppress-file [misra-c2012-8.9] dispatch tables grouped by format
 
 // -----------------------------------------------------------------------------
 // Includes

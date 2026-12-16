@@ -3,16 +3,18 @@
  *
  * Copyright 2022-2026 MicroEJ Corp. All rights reserved.
  * MicroEJ Corp. PROPRIETARY/CONFIDENTIAL. Use is subject to license terms.
+ *
+ * Build: 7E4D1F7C
  */
 
 /**
  * @file
  * @brief MicroEJ MicroVG library low level API: implementation of Path.
  * @author MicroEJ Developer Team
- * @version 8.0.3
+ * @version 8.1.0
  */
 
-#if !defined VG_PATH_H
+#ifndef VG_PATH_H
 #define VG_PATH_H
 
 #if defined __cplusplus
@@ -21,7 +23,8 @@ extern "C" {
 
 #include "vg_configuration.h"
 
-#ifdef VG_FEATURE_PATH
+#if defined(VG_FEATURE_PATH) && \
+	((VG_FEATURE_PATH == VG_FEATURE_PATH_SINGLE_ARRAY) || (VG_FEATURE_PATH == VG_FEATURE_PATH_DUAL_ARRAY))
 
 // -----------------------------------------------------------------------------
 // Includes
@@ -209,9 +212,10 @@ uint32_t VG_PATH_get_command_parameter_number(jint command);
  * @param[in] path the path
  * @return a pointer to the first parameter
  */
+// cppcheck-suppress [misra-c2012-5.9] static inline function of a header: each file that includes it has its own copy
 static inline VG_path_param_t * VG_PATH_get_path_param_begin(VG_PATH_HEADER_t *path) {
-	// cppcheck-suppress [misra-c2012-11.3,invalidPointerCast] cast is valid
-	return (VG_path_param_t *)(((uint8_t *)path) + VG_PATH_get_path_header_size());
+	// cppcheck-suppress [misra-c2012-11.3,invalidPointerCast] the byte array of a path starts with its header
+	return (VG_path_param_t *)&((uint8_t *)path)[VG_PATH_get_path_header_size()];
 }
 
 /**
@@ -220,8 +224,9 @@ static inline VG_path_param_t * VG_PATH_get_path_param_begin(VG_PATH_HEADER_t *p
  * @param[in] path the path
  * @return a pointer to the memory area immediately after the last parameter
  */
+// cppcheck-suppress [misra-c2012-5.9] static inline function of a header: each file that includes it has its own copy
 static inline VG_path_param_t * VG_PATH_get_path_param_end(VG_PATH_HEADER_t *path) {
-	return (VG_PATH_get_path_param_begin(path)) + path->param_length;
+	return &VG_PATH_get_path_param_begin(path)[path->param_length];
 }
 
 /**
@@ -230,8 +235,9 @@ static inline VG_path_param_t * VG_PATH_get_path_param_end(VG_PATH_HEADER_t *pat
  * @param[in] path the path
  * @return a pointer to the first command
  */
+// cppcheck-suppress [misra-c2012-5.9] static inline function of a header: each file that includes it has its own copy
 static inline VG_path_command_t * VG_PATH_get_path_command_begin(VG_PATH_HEADER_t *path) {
-	return ((uint8_t *)VG_PATH_get_path_param_begin(path)) + path->cmd_offset;
+	return &((uint8_t *)VG_PATH_get_path_param_begin(path))[path->cmd_offset];
 }
 
 /**
@@ -240,8 +246,9 @@ static inline VG_path_command_t * VG_PATH_get_path_command_begin(VG_PATH_HEADER_
  * @param[in] path the path
  * @return a pointer to the memory area immediately after the last command
  */
+// cppcheck-suppress [misra-c2012-5.9] static inline function of a header: each file that includes it has its own copy
 static inline VG_path_command_t * VG_PATH_get_path_command_end(VG_PATH_HEADER_t *path) {
-	return (VG_PATH_get_path_command_begin(path)) + path->cmd_length;
+	return &VG_PATH_get_path_command_begin(path)[path->cmd_length];
 }
 
 #endif // VG_FEATURE_PATH_DUAL_ARRAY
@@ -256,4 +263,4 @@ static inline VG_path_command_t * VG_PATH_get_path_command_end(VG_PATH_HEADER_t 
 }
 #endif
 
-#endif // !defined VG_PATH_H
+#endif // VG_PATH_H

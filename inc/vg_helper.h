@@ -12,10 +12,10 @@
  * @brief MicroEJ MicroVG library low level API: helper to implement library natives
  * methods.
  * @author MicroEJ Developer Team
- * @version 8.0.3
+ * @version 8.1.0
  */
 
-#if !defined VG_HELPER_H
+#ifndef VG_HELPER_H
 #define VG_HELPER_H
 
 #if defined __cplusplus
@@ -29,43 +29,25 @@ extern "C" {
 #include <sni.h>
 
 #include "vg_configuration.h"
+#include "vg_log.h"
+
+#if defined VG_FEATURE_EXTERNAL_RESOURCES && (VG_FEATURE_EXTERNAL_RESOURCES == 1)
+#if defined __has_include
+#if !__has_include("LLEXT_RES_impl.h")
+#error "VG_FEATURE_EXTERNAL_RESOURCES requires the External Resources Loader module: LLEXT_RES_impl.h is not found"
+#endif
+#endif
+#include "LLEXT_RES_impl.h"
+#endif
 
 // -----------------------------------------------------------------------------
 // Macros and Defines
 // -----------------------------------------------------------------------------
 
 /**
- * @brief Logs an error. The format has no trailing line return.
- *
- * The errors are always compiled. The printer is VG_LOG_ERROR_PRINT() (see vg_configuration.h).
- */
-#define VG_LOG_ERROR(fmt, ...) VG_LOG_ERROR_PRINT(fmt, ## __VA_ARGS__)
-
-/**
- * @brief Logs an informative message. The format has no trailing line return.
- *
- * Compiled only when VG_LOG_INFO_ENABLED is 1. The printer is VG_LOG_INFO_PRINT()
- * (see vg_configuration.h).
- */
-#if defined VG_LOG_INFO_ENABLED && (VG_LOG_INFO_ENABLED == 1)
-#define VG_LOG_INFO(fmt, ...) VG_LOG_INFO_PRINT(fmt, ## __VA_ARGS__)
-#else
-#define VG_LOG_INFO(fmt, ...)
-#endif
-
-/**
- * @brief Deprecated, use VG_LOG_ERROR(). Kept for the Abstraction Layers that build on this one.
- */
-#define MEJ_LOG_ERROR_MICROVG(fmt, ...) VG_LOG_ERROR(fmt, ## __VA_ARGS__)
-
-/**
- * @brief Deprecated, use VG_LOG_INFO(). Kept for the Abstraction Layers that build on this one.
- */
-#define MEJ_LOG_INFO_MICROVG(fmt, ...) VG_LOG_INFO(fmt, ## __VA_ARGS__)
-
-/**
  * @brief Set this define to monitor freetype heap evolution.
- *        It needs VG_LOG_INFO_ENABLED to print the heap logs.
+ *        The heap logs are informative logs of the FreeType and HarfBuzz C modules: they need
+ *        VG_FREETYPE_LOG_LEVEL and VG_HARFBUZZ_LOG_LEVEL at 3 (VEEPORT_LOGGER_LEVEL_INF).
  */
 //#define MICROVG_MONITOR_HEAP
 
@@ -87,34 +69,16 @@ extern "C" {
 #define M_PI 3.1415926535
 #endif
 
-#define RAD_TO_DEG(r) ((r) * (180.0f / M_PI))
-#define DEG_TO_RAD(d) (((d) * M_PI) / 180.0f)
+#define RAD_TO_DEG(r) ((r) * (180.0f / (float)M_PI))
+#define DEG_TO_RAD(d) (((d) * (float)M_PI) / 180.0f)
 
-#define JFLOAT_TO_UINT32_t(f) (*(uint32_t *)&(f))
-#define UINT32_t_TO_JFLOAT(i) (*(float *)&(i))
+#define JFLOAT_TO_UINT32_t(f) VG_HELPER_float_to_uint32(f)
+#define UINT32_t_TO_JFLOAT(i) VG_HELPER_uint32_to_float(i)
 
 /**
  * @brief Registers the description of a SNI close function.
  */
 #define REGISTERDESC(desc, buf, buf_len) if ((buf_len) >= sizeof(desc)) { (void)memcpy((buf), (desc), sizeof(desc)); }
-
-// --------------------------------------------------------------------------------
-// UI Pack > 14.5.1 function
-// --------------------------------------------------------------------------------
-
-/**
- * @brief Waits until the end of current asynchronous drawing.
- *
- * To avoid potential side effects from the release of objects (images, fonts) retained by
- * a feature during the killing of that feature, ensure that no third-party components
- * (e.g., GPU) are using these objects at the time of the kill.
- *
- * UI packs with versions higher than 14.5.1 provide the blocking API `LLUI_DISPLAY_waitAsynchronousDrawingEnd()`.
- * This API is stubbed on the VG Pack for backward compatibility issues between VG Pack
- * 1.8.0 and UI Packs [14.4.0, 14.5.1]. However, it is highly recommended to use a UI Pack
- * version greater than 14.5.1.
- */
-void LLUI_DISPLAY_waitAsynchronousDrawingEnd(void);
 
 // -----------------------------------------------------------------------------
 // API
@@ -174,10 +138,14 @@ void VG_HELPER_layout_dispose(int faceHandle);
  * @param[out] y_advance: the vertical advance to add to thecursor after drawing the glyph.
  * @param[out] x_offset: the hozizontal offset of the glyph, does not affect the cursor position.
  * @param[out] y_offset: the vertical offset of the glyph, does not affect the cursor position.
+ * @param[out] error: LLVG_SUCCESS, or the LLVG error code when FreeType cannot load the next glyph. May be NULL
+ * when the caller does not need the reason.
  *
- * @return true if a glyph is available otherwise false.
+ * @return true if a glyph is available otherwise false: the text ends, or FreeType cannot load the next glyph
+ * (error then gives why).
  */
-bool VG_HELPER_layout_load_glyph(uint32_t *glyph_idx, int *x_advance, int *y_advance, int *x_offset, int *y_offset);
+bool VG_HELPER_layout_load_glyph(uint32_t *glyph_idx, int *x_advance, int *y_advance, int *x_offset, int *y_offset,
+                                 jint *error);
 
 /**
  * @brief Releases what the layouter still holds for the current iteration. Does nothing when there
@@ -223,6 +191,44 @@ uint32_t VG_HELPER_apply_alpha(uint32_t color, uint32_t alpha);
  */
 void VG_HELPER_prepare_matrix(jfloat *dest, jfloat x, jfloat y, const jfloat *matrix);
 
+/**
+ * @brief Gets the bits of a float as a 32-bit word.
+ *
+ * @param[in] f the float to convert
+ *
+ * @return the bits of the float.
+ */
+static inline uint32_t VG_HELPER_float_to_uint32(jfloat f) {
+	// A union reads the bits of a float without breaking the strict aliasing rules, where a pointer cast does not.
+	// cppcheck-suppress-begin [misra-c2012-19.2] a path stores the bits of a float as a 32-bit word
+	union {
+		jfloat f;
+		uint32_t u;
+	} bits;
+	// cppcheck-suppress-end [misra-c2012-19.2]
+	bits.f = f;
+	return bits.u;
+}
+
+/**
+ * @brief Gets the float whose bits a 32-bit word holds.
+ *
+ * @param[in] i the bits of the float
+ *
+ * @return the float.
+ */
+static inline jfloat VG_HELPER_uint32_to_float(uint32_t i) {
+	// A union reads the bits of a float without breaking the strict aliasing rules, where a pointer cast does not.
+	// cppcheck-suppress-begin [misra-c2012-19.2] a path stores the bits of a float as a 32-bit word
+	union {
+		uint32_t u;
+		jfloat f;
+	} bits;
+	// cppcheck-suppress-end [misra-c2012-19.2]
+	bits.u = i;
+	return bits.f;
+}
+
 // -----------------------------------------------------------------------------
 // EOF
 // -----------------------------------------------------------------------------
@@ -231,4 +237,4 @@ void VG_HELPER_prepare_matrix(jfloat *dest, jfloat x, jfloat y, const jfloat *ma
 }
 #endif
 
-#endif // !defined VG_HELPER_H
+#endif // VG_HELPER_H

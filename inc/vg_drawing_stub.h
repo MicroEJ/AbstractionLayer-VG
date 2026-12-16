@@ -3,7 +3,7 @@
  * MicroEJ Corp. PROPRIETARY/CONFIDENTIAL. Use is subject to license terms.
  */
 
-#if !defined VG_DRAWING_STUB_H
+#ifndef VG_DRAWING_STUB_H
 #define VG_DRAWING_STUB_H
 #ifdef __cplusplus
 extern "C" {
@@ -16,7 +16,7 @@ extern "C" {
  * performed. Useful to stub a drawing on a custom destination (custom GraphicsContext
  * format not supported by the Graphics Engine).
  * @author MicroEJ Developer Team
- * @version 8.0.3
+ * @version 8.1.0
  * @see ui_drawing_stub.h
  */
 

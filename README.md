@@ -11,32 +11,28 @@ The badge above gives the oldest MicroEJ Architecture it supports, not the lates
 
 # Usage
 
-1. Add the sources of this Abstraction Layer to the BSP of the VEE Port, in either of these two ways:
+1. Add the [GitHub repository](https://github.com/MicroEJ/AbstractionLayer-VG) to the BSP of the VEE Port as a git submodule, at the tag of the version the VEE Port needs.
+   The VEE Port chooses the directory of the submodule, and either of these two layouts works.
+   A flat directory sits beside the other components of the BSP:
 
-   - From the MicroEJ repository: install the `.cco` archive of the version the VEE Port needs, as the [installation guide](https://docs.microej.com/en/latest/VEEPortingGuide/appendix/cmodules.html) describes.
-     The headers land in `bsp/vee/port/vg/inc` and the sources in `bsp/vee/port/vg/src`.
-   - From GitHub: add the [GitHub repository](https://github.com/MicroEJ/AbstractionLayer-VG) to the BSP of the VEE Port as a git submodule, at the tag of the version the VEE Port needs.
-     The VEE Port chooses the folder of the submodule, and either of these two layouts works.
-     A flat folder sits beside the other components of the BSP:
+   ```sh
+   git submodule add https://github.com/MicroEJ/AbstractionLayer-VG.git bsp/vee/port/vg
+   git -C bsp/vee/port/vg checkout <version>
+   ```
 
-     ```sh
-     git submodule add https://github.com/MicroEJ/AbstractionLayer-VG.git bsp/vee/port/vg
-     git -C bsp/vee/port/vg checkout <version>
-     ```
+   A directory grouped by domain sits under the directory of the other components of the same domain:
 
-     A folder grouped by domain sits under the folder of the other components of the same domain:
+   ```sh
+   git submodule add https://github.com/MicroEJ/AbstractionLayer-VG.git bsp/vee/port/vg/VG
+   git -C bsp/vee/port/vg/VG checkout <version>
+   ```
 
-     ```sh
-     git submodule add https://github.com/MicroEJ/AbstractionLayer-VG.git bsp/vee/port/vg/VG
-     git -C bsp/vee/port/vg/VG checkout <version>
-     ```
+   The headers then sit in `<folder>/inc` and the sources in `<folder>/src`, where `<folder>` is the directory of the submodule.
+   A copy of these sources in the VEE Port repository works as well.
 
-     The headers then sit in `<folder>/src/main/c/inc` and the sources in `<folder>/src/main/c/src`, where `<folder>` is the folder of the submodule.
-     A copy of these sources in the VEE Port repository works as well.
+   Then add the directory of the headers to the include paths of the BSP project, and the files of the directory of the sources to its sources.
 
-   Then add the folder of the headers to the include paths of the BSP project, and the files of the folder of the sources to its sources.
-
-2. The configuration file [vg_configuration.h](src/main/c/inc/vg_configuration.h) stores the default values of the Abstraction Layer options.
+2. The configuration file [vg_configuration.h](inc/vg_configuration.h) stores the default values of the Abstraction Layer options.
    To change an option, define it in the file `veeport_configuration.h` of the VEE Port, which `vg_configuration.h` includes first.
 
 3. When the VEE Port moves to another version of this Abstraction Layer, follow the [MicroVG migration guide](https://docs.microej.com/en/latest/VEEPortingGuide/vgMigrationGuide.html).
@@ -50,6 +46,7 @@ None.
 This Abstraction Layer is tested on the following boards:
 
 - MIMXRT595-EVK.
+- MIMXRT1170-EVKB.
 - STM32U5G9J-DK2.
 - Linux.
 
@@ -93,6 +90,7 @@ The changes of this Abstraction Layer are listed in the [public changelog of the
 # Source
 
 - `vg_configuration.h`: the options of the Abstraction Layer.
+- `vg_log.h`: the log macros of the Abstraction Layer. To configure the logs, set `VG_LOG_LEVEL` (an integer from 1 to 4, 2 by default) in `veeport_configuration.h`.
 - `vg_drawing.h`, `vg_drawing.c`: the drawing functions called by the MicroVG natives, and their redirection to the drawer of the destination.
 - `vg_drawing_stub.h`, `vg_drawing_stub.c`: the stubbed drawing functions, which report the drawing as not implemented.
 - `ui_drawing_bvi.h`, `vg_drawing_bvi.h`: the drawings over a BufferedVectorImage.
@@ -100,7 +98,7 @@ The changes of this Abstraction Layer are listed in the [public changelog of the
 - `LLVG_MATRIX_impl.c`: the matrix natives.
 - `LLVG_GRADIENT_impl_stub.c`, `LLVG_BVI_impl_stub.c`: the stubbed gradient and BufferedVectorImage natives.
 - `vg_freetype.h`, `LLVG_FONT_impl_freetype.c`, `vg_freetype_path.c`, `LLVG_FONT_impl_stub.c`: the vector fonts, over FreeType.
-- `ui_font_drawing_vg.c`: the MicroUI font drawing functions of `ui_font_drawing.h` for the vector fonts, the custom font format of MicroVG.
+- `ui_font_drawing_vg.c`: the MicroUI font functions of `ui_font_drawing.h` and `ui_font.h` for the vector fonts, the custom font format of MicroVG.
 - `vg_outline_box.h`, `vg_outline_box.c`: the box of a glyph outline.
 - `LLVG_PAINTER_impl.c`: the MicroVG drawing natives.
 - `vg_helper.h`, `vg_helper.c`: the helpers shared by the other files.
@@ -112,4 +110,5 @@ None.
 
 ---
 _Copyright 2021-2026 MicroEJ Corp. All rights reserved._\
-_MicroEJ Corp. PROPRIETARY/CONFIDENTIAL. Use is subject to license terms._
+_MicroEJ Corp. PROPRIETARY/CONFIDENTIAL. Use is subject to license terms._\
+_Build: 7E4D1F7C_

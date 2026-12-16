@@ -3,6 +3,8 @@
  *
  * Copyright 2022-2026 MicroEJ Corp. All rights reserved.
  * MicroEJ Corp. PROPRIETARY/CONFIDENTIAL. Use is subject to license terms.
+ *
+ * Build: 7E4D1F7C
  */
 
 /**
@@ -11,12 +13,16 @@
  * and LLVG_PATH_PAINTER_impl.h.
  *
  * @author MicroEJ Developer Team
- * @version 8.0.3
+ * @version 8.1.0
  */
+
+// MISRA C:2012 rule 8.6 false positive: each LLVG_PATH_impl_*.c file implements the same functions under exclusive
+// conditions on VG_FEATURE_PATH, so a build compiles only one of them.
+// cppcheck-suppress-file [misra-c2012-8.6] exclusive implementations
 
 #include "vg_configuration.h"
 
-#ifndef VG_FEATURE_PATH
+#if defined VG_FEATURE_PATH && defined VG_FEATURE_PATH_NONE && (VG_FEATURE_PATH == VG_FEATURE_PATH_NONE)
 
 // -----------------------------------------------------------------------------
 // Includes

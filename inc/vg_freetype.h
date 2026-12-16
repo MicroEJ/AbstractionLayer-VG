@@ -11,10 +11,10 @@
  * @file
  * @brief MicroEJ MicroVG library low level API: implementation over FreeType.
  * @author MicroEJ Developer Team
- * @version 8.0.3
+ * @version 8.1.0
  */
 
-#if !defined VG_FREETYPE_H
+#ifndef VG_FREETYPE_H
 #define VG_FREETYPE_H
 
 #if defined __cplusplus
@@ -30,6 +30,8 @@ extern "C" {
 // -----------------------------------------------------------------------------
 // Includes
 // -----------------------------------------------------------------------------
+
+#include <freetype/freetype.h>
 
 #include "vg_path.h"
 
@@ -82,6 +84,20 @@ typedef jint (* VG_FREETYPE_draw_glyph_t) (
 	 * gradient doesn't need to be stored in this structure.
 	 */
 	void *user_data);
+
+// --------------------------------------------------------------------------------
+// Global variables
+// --------------------------------------------------------------------------------
+
+/**
+ * @brief The FreeType library that VG_FREETYPE_initialize() creates.
+ */
+extern FT_Library VG_FREETYPE_library;
+
+/**
+ * @brief The FreeType renderer that VG_FREETYPE_initialize() selects.
+ */
+extern FT_Renderer VG_FREETYPE_renderer;
 
 // --------------------------------------------------------------------------------
 // API
@@ -139,7 +155,20 @@ bool VG_FREETYPE_string_span(const jchar *text, jint length, jint face_handle, j
  *
  * @return the width of the specified string, in pixels, never negative.
  */
-jfloat VG_FREETYPE_string_width(jchar *text, jint length, jint face_handle, jfloat size, jfloat letter_spacing);
+jfloat VG_FREETYPE_string_width(const jchar *text, jint length, jint face_handle, jfloat size, jfloat letter_spacing);
+
+/**
+ * @brief Tells whether a font face holds a glyph for a code point.
+ *
+ * The face holds the code point when its character map gives a glyph other than the glyph 0,
+ * the .notdef glyph that a missing character draws.
+ *
+ * @param[in] code_point the Unicode code point.
+ * @param[in] face_handle the font reference handle.
+ *
+ * @return true when the face holds a glyph for the code point.
+ */
+bool VG_FREETYPE_has_character(uint32_t code_point, jint face_handle);
 
 /**
  * @brief Computes the scale that converts font units to pixels at the given size.
@@ -176,6 +205,30 @@ jint VG_FREETYPE_draw_string(VG_FREETYPE_draw_glyph_t drawer, const jchar *text,
                              jfloat size, const jfloat *matrix, uint32_t color, jfloat letter_spacing, jfloat radius,
                              jint direction, void *user_data);
 
+/**
+ * @brief Gets the FreeType face that a font handle identifies.
+ *
+ * @param[in] handle the font handle, as the Low Level API gives it.
+ *
+ * @return the FreeType face.
+ */
+static inline FT_Face VG_FREETYPE_get_face(jint handle) {
+	// cppcheck-suppress [misra-c2012-11.4] the Low Level API identifies a font by the address of its face
+	return (FT_Face)handle;
+}
+
+/**
+ * @brief Gets the font handle that identifies a FreeType face.
+ *
+ * @param[in] face the FreeType face.
+ *
+ * @return the font handle, as the Low Level API gives it.
+ */
+static inline jint VG_FREETYPE_get_handle(FT_Face face) {
+	// cppcheck-suppress [misra-c2012-11.4] the Low Level API identifies a font by the address of its face
+	return (jint)face;
+}
+
 // -----------------------------------------------------------------------------
 // Implementation
 // -----------------------------------------------------------------------------
@@ -189,13 +242,10 @@ jint VG_FREETYPE_IMPL_convert_color(jint color);
 // -----------------------------------------------------------------------------
 // EOF
 // -----------------------------------------------------------------------------
-#endif \
-    // defined VG_FEATURE_FONT && \
-    // (defined VG_FEATURE_FONT_FREETYPE_VECTOR || defined VG_FEATURE_FONT_FREETYPE_BITMAP) && \
-    // (VG_FEATURE_FONT == VG_FEATURE_FONT_FREETYPE_VECTOR || VG_FEATURE_FONT == VG_FEATURE_FONT_FREETYPE_BITMAP)
+#endif // VG_FEATURE_FONT == VG_FEATURE_FONT_FREETYPE_VECTOR || VG_FEATURE_FONT == VG_FEATURE_FONT_FREETYPE_BITMAP
 
 #ifdef __cplusplus
 }
 #endif
 
-#endif // !defined VG_FREETYPE_H
+#endif // VG_FREETYPE_H

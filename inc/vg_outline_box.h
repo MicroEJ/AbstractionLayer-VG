@@ -11,10 +11,10 @@
  * @file
  * @brief MicroEJ MicroVG library low level API: box of the curve an outline draws.
  * @author MicroEJ Developer Team
- * @version 8.0.3
+ * @version 8.1.0
  */
 
-#if !defined VG_OUTLINE_BOX_H
+#ifndef VG_OUTLINE_BOX_H
 #define VG_OUTLINE_BOX_H
 
 #if defined __cplusplus
@@ -71,11 +71,7 @@ typedef struct {
  */
 void VG_OUTLINE_BOX_compute(const FT_Outline *outline, VG_OUTLINE_BOX *box);
 
-// cppcheck-suppress [misra-c2012-3.2]
-#endif \
-    // defined VG_FEATURE_FONT && \
-    // (defined VG_FEATURE_FONT_FREETYPE_VECTOR || defined VG_FEATURE_FONT_FREETYPE_BITMAP) && \
-    // (VG_FEATURE_FONT == VG_FEATURE_FONT_FREETYPE_VECTOR || VG_FEATURE_FONT == VG_FEATURE_FONT_FREETYPE_BITMAP)
+#endif // VG_FEATURE_FONT == VG_FEATURE_FONT_FREETYPE_VECTOR || VG_FEATURE_FONT_FREETYPE_BITMAP
 
 // -----------------------------------------------------------------------------
 // EOF
@@ -85,4 +81,4 @@ void VG_OUTLINE_BOX_compute(const FT_Outline *outline, VG_OUTLINE_BOX *box);
 }
 #endif
 
-#endif // !defined VG_OUTLINE_BOX_H
+#endif // VG_OUTLINE_BOX_H

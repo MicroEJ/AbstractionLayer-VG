@@ -3,14 +3,18 @@
  *
  * Copyright 2023-2026 MicroEJ Corp. All rights reserved.
  * MicroEJ Corp. PROPRIETARY/CONFIDENTIAL. Use is subject to license terms.
+ *
+ * Build: 7E4D1F7C
  */
+
+// cppcheck-suppress-file [constParameterCallback] the Low Level API fixes the signature of each function of this file
 
 /**
  * @file
  * @brief This file implements all MicroVG drawing native functions.
  * @see LLVG_PAINTER_impl.h file comment
  * @author MicroEJ Developer Team
- * @version 8.0.3
+ * @version 8.1.0
  */
 
 // -----------------------------------------------------------------------------
@@ -65,19 +69,19 @@ jint LLVG_PAINTER_IMPL_drawGradient(MICROUI_GraphicsContext *gc, jbyte *pathData
 }
 
 // See the header file for the function documentation
-jint LLVG_PAINTER_IMPL_drawString(MICROUI_GraphicsContext *gc, jchar *text, jint faceHandle, jfloat size, jfloat x,
-                                  jfloat y, jfloat *matrix, jint alpha, jint blend, jfloat letterSpacing) {
-	jint ret;
+jint LLVG_PAINTER_IMPL_drawString(MICROUI_GraphicsContext *gc, jchar *text, jint offset, jint length, jint faceHandle,
+                                  jfloat size, jfloat x, jfloat y, jfloat *matrix, jint alpha, jint blend,
+                                  jfloat letterSpacing) {
+	jint ret = (jint)LLVG_SUCCESS;
 
 	if (LLUI_DISPLAY_requestDrawing(gc, (SNI_callback) & (LLVG_PAINTER_IMPL_drawString))) {
 		DRAWING_Status status;
-		int length = (int)SNI_getArrayLength(text);
 		VG_TRACE_DRAW_START(drawStringColor, gc, length, (jint)x, (jint)y);
 
 		if (LLVG_FONT_UNLOADED != faceHandle) {
 			jfloat translated_matrix[LLVG_MATRIX_SIZE];
 			VG_HELPER_prepare_matrix(translated_matrix, x, y, matrix);
-			status = VG_DRAWING_drawString(gc, text, length, faceHandle, size, translated_matrix, alpha, blend,
+			status = VG_DRAWING_drawString(gc, &text[offset], length, faceHandle, size, translated_matrix, alpha, blend,
 			                               letterSpacing);
 			ret = (jint)LLVG_SUCCESS;
 		} else {
@@ -93,20 +97,20 @@ jint LLVG_PAINTER_IMPL_drawString(MICROUI_GraphicsContext *gc, jchar *text, jint
 }
 
 // See the header file for the function documentation
-jint LLVG_PAINTER_IMPL_drawStringGradient(MICROUI_GraphicsContext *gc, jchar *text, jint faceHandle, jfloat size,
-                                          jfloat x, jfloat y, jfloat *matrix, jint alpha, jint blend,
-                                          jfloat letterSpacing, jint *gradientData, jfloat *gradientMatrix) {
-	jint ret;
+jint LLVG_PAINTER_IMPL_drawStringGradient(MICROUI_GraphicsContext *gc, jchar *text, jint offset, jint length,
+                                          jint faceHandle, jfloat size, jfloat x, jfloat y, jfloat *matrix, jint alpha,
+                                          jint blend, jfloat letterSpacing, jint *gradientData,
+                                          jfloat *gradientMatrix) {
+	jint ret = (jint)LLVG_SUCCESS;
 
 	if (LLUI_DISPLAY_requestDrawing(gc, (SNI_callback) & (LLVG_PAINTER_IMPL_drawStringGradient))) {
 		DRAWING_Status status;
-		int length = (int)SNI_getArrayLength(text);
 		VG_TRACE_DRAW_START(drawStringGradient, gc, length, (jint)x, (jint)y);
 
 		if (LLVG_FONT_UNLOADED != faceHandle) {
 			jfloat translated_matrix[LLVG_MATRIX_SIZE];
 			VG_HELPER_prepare_matrix(translated_matrix, x, y, matrix);
-			status = VG_DRAWING_drawStringGradient(gc, text, length, faceHandle, size,
+			status = VG_DRAWING_drawStringGradient(gc, &text[offset], length, faceHandle, size,
 			                                       translated_matrix, alpha, blend, letterSpacing, gradientData,
 			                                       gradientMatrix);
 			ret = (jint)LLVG_SUCCESS;
@@ -123,20 +127,19 @@ jint LLVG_PAINTER_IMPL_drawStringGradient(MICROUI_GraphicsContext *gc, jchar *te
 }
 
 // See the header file for the function documentation
-jint LLVG_PAINTER_IMPL_drawStringOnCircle(MICROUI_GraphicsContext *gc, jchar *text, jint faceHandle, jfloat size,
-                                          jint x, jint y, jfloat *matrix, jint alpha, jint blend, jfloat letterSpacing,
-                                          jfloat radius, jint direction) {
-	jint ret;
+jint LLVG_PAINTER_IMPL_drawStringOnCircle(MICROUI_GraphicsContext *gc, jchar *text, jint offset, jint length,
+                                          jint faceHandle, jfloat size, jint x, jint y, jfloat *matrix, jint alpha,
+                                          jint blend, jfloat letterSpacing, jfloat radius, jint direction) {
+	jint ret = (jint)LLVG_SUCCESS;
 
 	if (LLUI_DISPLAY_requestDrawing(gc, (SNI_callback) & (LLVG_PAINTER_IMPL_drawStringOnCircle))) {
 		DRAWING_Status status;
-		int length = (int)SNI_getArrayLength(text);
 		VG_TRACE_DRAW_START(drawStringOnCircleColor, gc, length, x, y, (uint32_t)radius, direction);
 
 		if (LLVG_FONT_UNLOADED != faceHandle) {
 			jfloat translated_matrix[LLVG_MATRIX_SIZE];
 			VG_HELPER_prepare_matrix(translated_matrix, x, y, matrix);
-			status = VG_DRAWING_drawStringOnCircle(gc, text, length, faceHandle, size,
+			status = VG_DRAWING_drawStringOnCircle(gc, &text[offset], length, faceHandle, size,
 			                                       translated_matrix, alpha, blend, letterSpacing, radius, direction);
 			ret = (jint)LLVG_SUCCESS;
 		} else {
@@ -156,10 +159,11 @@ jint LLVG_PAINTER_IMPL_drawStringOnCircleGradient(MICROUI_GraphicsContext *gc, j
                                                   jfloat size, jint x, jint y, jfloat *matrix, jint alpha, jint blend,
                                                   jfloat letterSpacing, jfloat radius, jint direction,
                                                   jint *gradientData, jfloat *gradientMatrix) {
-	jint ret;
+	jint ret = (jint)LLVG_SUCCESS;
 
 	if (LLUI_DISPLAY_requestDrawing(gc, (SNI_callback) & (LLVG_PAINTER_IMPL_drawStringOnCircleGradient))) {
 		DRAWING_Status status;
+		// cppcheck-suppress [misra-c2012-11.3, misra-c2012-18.4] SNI_getArrayLength() reads the jint before the array
 		int length = (int)SNI_getArrayLength(text);
 		VG_TRACE_DRAW_START(drawStringOnCircleGradient, gc, length, x, y, (uint32_t)radius, direction);
 

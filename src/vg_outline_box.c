@@ -11,7 +11,7 @@
  * @file
  * @brief MicroEJ MicroVG library low level API: box of the curve an outline draws.
  * @author MicroEJ Developer Team
- * @version 8.0.3
+ * @version 8.1.0
  */
 
 // -----------------------------------------------------------------------------
@@ -64,52 +64,52 @@ static float __cubic_at(float p0, float p1, float p2, float p3, float t) {
 
 static void __quad_axis(VG_OUTLINE_BOX *box, float p0, float p1, float p2, float lo, float hi,
                         bool is_x) {
-	if ((p1 >= lo) && (p1 <= hi)) {
-		return; // a curve stays within the hull of its points, so it cannot leave the box
-	}
-	/*
-	 * d is an integer combination of outline coordinates, so it is either exactly 0 or at least 1
-	 * in magnitude: comparing it to 0.f is exact, never a near-miss needing a tolerance.
-	 */
-	float d = (p0 - (2.f * p1)) + p2;
-	if (0.f == d) {
-		return;
-	}
-	float t = (p0 - p1) / d;
-	if ((t > 0.f) && (t < 1.f)) {
-		__add_axis_value(box, __quad_at(p0, p1, p2, t), is_x);
+	// a curve stays within the hull of its points, so it cannot leave the box when p1 is inside it
+	if (!((p1 >= lo) && (p1 <= hi))) {
+		/*
+		 * d is an integer combination of outline coordinates, so it is either exactly 0 or at least 1
+		 * in magnitude: comparing it to 0.f is exact, never a near-miss needing a tolerance.
+		 */
+		float d = (p0 - (2.f * p1)) + p2;
+		if (0.f != d) {
+			float t = (p0 - p1) / d;
+			if ((t > 0.f) && (t < 1.f)) {
+				__add_axis_value(box, __quad_at(p0, p1, p2, t), is_x);
+			}
+		}
 	}
 }
 
 static void __cubic_axis(VG_OUTLINE_BOX *box, float p0, float p1, float p2, float p3, float lo,
                          float hi, bool is_x) {
-	if ((p1 >= lo) && (p1 <= hi) && (p2 >= lo) && (p2 <= hi)) {
-		return; // a curve stays within the hull of its points, so it cannot leave the box
-	}
-	float a = ((-p0 + (3.f * p1)) - (3.f * p2)) + p3;
-	float b = ((2.f * p0) - (4.f * p1)) + (2.f * p2);
-	float c = -p0 + p1;
-	float roots[2];
-	int nb = 0;
-	if (0.f == a) {
-		if (0.f != b) {
-			roots[nb] = -c / b;
-			nb++;
+	// a curve stays within the hull of its points, so it cannot leave the box when p1 and p2 are inside it
+	if (!((p1 >= lo) && (p1 <= hi) && (p2 >= lo) && (p2 <= hi))) {
+		// a and b are integer combinations of outline coordinates, so comparing them to 0.f is exact.
+		float a = ((-p0 + (3.f * p1)) - (3.f * p2)) + p3;
+		float b = ((2.f * p0) - (4.f * p1)) + (2.f * p2);
+		float c = -p0 + p1;
+		float roots[2];
+		int nb = 0;
+		if (0.f == a) {
+			if (0.f != b) {
+				roots[nb] = -c / b;
+				nb++;
+			}
+		} else {
+			float disc = (b * b) - (4.f * a * c);
+			if (disc >= 0.f) {
+				float sq = sqrtf(disc);
+				roots[nb] = (-b + sq) / (2.f * a);
+				nb++;
+				roots[nb] = (-b - sq) / (2.f * a);
+				nb++;
+			}
 		}
-	} else {
-		float disc = (b * b) - (4.f * a * c);
-		if (disc >= 0.f) {
-			float sq = sqrtf(disc);
-			roots[nb] = (-b + sq) / (2.f * a);
-			nb++;
-			roots[nb] = (-b - sq) / (2.f * a);
-			nb++;
-		}
-	}
-	for (int i = 0; i < nb; i++) {
-		float t = roots[i];
-		if ((t > 0.f) && (t < 1.f)) {
-			__add_axis_value(box, __cubic_at(p0, p1, p2, p3, t), is_x);
+		for (int i = 0; i < nb; i++) {
+			float t = roots[i];
+			if ((t > 0.f) && (t < 1.f)) {
+				__add_axis_value(box, __cubic_at(p0, p1, p2, p3, t), is_x);
+			}
 		}
 	}
 }
@@ -123,22 +123,30 @@ struct outline_walk {
 	FT_Vector current;
 };
 
+/*
+ * @brief Gets the walk that a callback receives as its user data.
+ */
+static inline struct outline_walk * _get_walk(void *user) {
+	// cppcheck-suppress [misra-c2012-11.5] FreeType gives back the walk that VG_OUTLINE_BOX_compute() passes to it
+	return (struct outline_walk *)user;
+}
+
 static int __move_to(const FT_Vector *to, void *user) {
-	struct outline_walk *w = (struct outline_walk *)user;
+	struct outline_walk *w = _get_walk(user);
 	__add_point(w->box, (float)to->x, (float)to->y);
 	w->current = *to;
 	return 0;
 }
 
 static int __line_to(const FT_Vector *to, void *user) {
-	struct outline_walk *w = (struct outline_walk *)user;
+	struct outline_walk *w = _get_walk(user);
 	__add_point(w->box, (float)to->x, (float)to->y);
 	w->current = *to;
 	return 0;
 }
 
 static int __conic_to(const FT_Vector *control, const FT_Vector *to, void *user) {
-	struct outline_walk *w = (struct outline_walk *)user;
+	struct outline_walk *w = _get_walk(user);
 	__add_point(w->box, (float)to->x, (float)to->y);
 	__quad_axis(w->box, (float)w->current.x, (float)control->x, (float)to->x, w->box->x_min,
 	            w->box->x_max, true);
@@ -150,7 +158,7 @@ static int __conic_to(const FT_Vector *control, const FT_Vector *to, void *user)
 
 static int __cubic_to(const FT_Vector *control1, const FT_Vector *control2, const FT_Vector *to,
                       void *user) {
-	struct outline_walk *w = (struct outline_walk *)user;
+	struct outline_walk *w = _get_walk(user);
 	__add_point(w->box, (float)to->x, (float)to->y);
 	__cubic_axis(w->box, (float)w->current.x, (float)control1->x, (float)control2->x, (float)to->x,
 	             w->box->x_min, w->box->x_max, true);
@@ -185,8 +193,10 @@ void VG_OUTLINE_BOX_compute(const FT_Outline *outline, VG_OUTLINE_BOX *box) {
 	walk.box = box;
 	walk.current.x = 0;
 	walk.current.y = 0;
+	// cppcheck-suppress [misra-c2012-11.8] FreeType reads the outline only, but its API does not take a const
 	int error = FT_Outline_Decompose((FT_Outline *)outline, &funcs, &walk);
-	if ((0 != error) || box->empty) {
+	// read the box through walk.box, where the callbacks write it: cppcheck does not see that box is the same box
+	if ((0 != error) || walk.box->empty) {
 		// a malformed outline may have pushed points in before FreeType detected it: undo that
 		// partial walk, so the caller sees "nothing drawn" and not a truncated box
 		box->x_min = 0.f;
@@ -197,11 +207,7 @@ void VG_OUTLINE_BOX_compute(const FT_Outline *outline, VG_OUTLINE_BOX *box) {
 	}
 }
 
-// cppcheck-suppress [misra-c2012-3.2]
-#endif \
-    // defined VG_FEATURE_FONT && \
-    // (defined VG_FEATURE_FONT_FREETYPE_VECTOR || defined VG_FEATURE_FONT_FREETYPE_BITMAP) && \
-    // (VG_FEATURE_FONT == VG_FEATURE_FONT_FREETYPE_VECTOR || VG_FEATURE_FONT == VG_FEATURE_FONT_FREETYPE_BITMAP)
+#endif // VG_FEATURE_FONT == VG_FEATURE_FONT_FREETYPE_VECTOR || VG_FEATURE_FONT_FREETYPE_BITMAP
 
 // -----------------------------------------------------------------------------
 // EOF

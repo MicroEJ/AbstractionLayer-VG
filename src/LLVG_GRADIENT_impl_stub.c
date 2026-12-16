@@ -3,6 +3,8 @@
  *
  * Copyright 2022-2026 MicroEJ Corp. All rights reserved.
  * MicroEJ Corp. PROPRIETARY/CONFIDENTIAL. Use is subject to license terms.
+ *
+ * Build: 7E4D1F7C
  */
 
 /**
@@ -13,8 +15,12 @@
  * It only stores the very first gradient's color as current color.
  *
  * @author MicroEJ Developer Team
- * @version 8.0.3
+ * @version 8.1.0
  */
+
+// MISRA C:2012 rule 8.6 deviation: each weak function is a default implementation that the BSP can override
+// with a strong definition. The linker keeps the strong definition, and it refuses two strong definitions.
+// cppcheck-suppress-file [misra-c2012-8.6] weak default implementation
 
 #include "vg_configuration.h"
 
@@ -35,7 +41,7 @@
 
 // See the header file for the function documentation
 BSP_DECLARE_WEAK_FCNT jint LLVG_GRADIENT_IMPL_initializeGradient(jint *gradient, jint length, const jint *colors,
-                                                                 jint count, jfloat *positions, jfloat xStart,
+                                                                 jint count, const jfloat *positions, jfloat xStart,
                                                                  jfloat yStart, jfloat xEnd, jfloat yEnd) {
 	(void)count;
 	(void)positions;
